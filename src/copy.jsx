@@ -26,6 +26,9 @@ export const hero = {
     'Aren’t you curious to know what’s giving them the confidence and tools to do it?',
   ],
   cta: 'START THE $100K CONTRACT QUIZ',
+  // Right-hand hero image: transparent cut-out, already flipped to face the copy.
+  photo: '/images/hero-ledge.webp',
+  photoAlt: 'David “Ledge” Ledgerwood',
   under: (
     <>
       Let’s find out what it would take to turn <strong><em>your</em></strong> $5k contracts into $100k+
@@ -43,8 +46,11 @@ export const logos = {
   more: 'and more',
 }
 
+// headline = attention-grabbing line at the top of each card. Not in the doc: lifted from the
+// person's own words in the quote below, so it adds no new claim. Edit freely.
 export const testimonials = [
   {
+    headline: 'We hit the 3 million mark.',
     quote: (
       <>
         We were hovering under the 1 million range for a few years. [Ledge] helped us break through that
@@ -53,9 +59,10 @@ export const testimonials = [
     ),
     name: 'Derek Gerber',
     company: 'Explainify',
-    photo: '/images/derek-gerber.jpg',
+    photo: '/images/derek-gerber.webp',
   },
   {
+    headline: 'They added a zero to our business.',
     quote: (
       <>
         "Ledge and Ad1Zero did exactly what they said they would, and they added a zero to our business.
@@ -65,7 +72,7 @@ export const testimonials = [
     ),
     name: 'Jake Jorgovan',
     company: 'Content Allies',
-    photo: '/images/jake-jorgovan.jpg',
+    photo: '/images/jake-jorgovan.webp',
   },
 ]
 
@@ -154,7 +161,7 @@ export const method = {
 }
 
 export const bio = {
-  photo: '/images/ledge.jpg',
+  photo: '/images/ledge.webp',
   intro: "I'm David Ledgerwood, but my friends and colleagues call me Ledge — and you should too.",
   body: [
     "I'm a 13-time startup founder and Managing Partner at Add1Zero, a growth consultancy that helps B2B services firms scale from $500k to $5M in revenue.",

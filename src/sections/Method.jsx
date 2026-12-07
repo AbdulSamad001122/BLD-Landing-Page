@@ -1,84 +1,98 @@
 import { CtaButton, Reveal } from '../components/primitives.jsx'
-import { Icon, Wave } from '../components/art.jsx'
 import { method } from '../copy.jsx'
 
-const stageIcon = { attract: 'radar', close: 'contract', repeat: 'loop' }
-// The first three outro paragraphs follow Attract, Close, Repeat in order.
-const outroKeys = ['attract', 'close', 'repeat']
+/*
+ * "What are the firms landing multiple $100K+ contracts doing differently?" — light section:
+ *   headline (“multiple” on the red highlight) on the left, them over you on the right, each led by its price range ·
+ *   the question + the secret · Attract / Close / Repeat as big dark cards that stack on top of each other
+ *   as you scroll (CSS sticky, no scroll scripts) · closing line + CTA.
+ * Every sentence is the doc's copy, unchanged. Labels and price ranges are decorative.
+ */
+
+const [THEM, YOU] = method.intro
+const [O_ATTRACT, O_CLOSE, O_REPEAT, O_END] = method.outro
+const CLASSIC = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('method') === 'classic'
+
+// a few of the big logos already shown on the page, as proof inside the "Them" card (decorative)
+const THEM_LOGOS = [
+  { file: 'nasdaq.svg', h: 20 },
+  { file: 'meta.svg', h: 20 },
+  { file: 'siemens-energy.svg', h: 24 },
+  { file: 'autodesk.svg', h: 16 },
+]
+
+/*
+ * "The gap": headline centred, then two cards in the copy's order. Them is the big, lit card (price range,
+ * copy, a strip of logos everyone recognizes); You is the smaller, plain, faded one. The difference in
+ * size and light is the point, so the eye reads one card, then the other, no zigzag.
+ */
+function Gap() {
+  return (
+    <div className="gp">
+      <Reveal as="h2" className="mx__h2 gp__h2">{method.headline}</Reveal>
+      <div className="gp__cards">
+        <Reveal className="gp__card gp__card--them">
+          <span className="gp__label">Them</span>
+          <span className="gp__fig" aria-hidden="true">$100K – $500K</span>
+          <p className="gp__text">{THEM}</p>
+          <div className="gp__logos" aria-hidden="true">
+            {THEM_LOGOS.map((l) => <img key={l.file} src={`/logos/${l.file}?v=2`} alt="" style={{ height: l.h }} loading="lazy" />)}
+          </div>
+        </Reveal>
+        <Reveal delay={140} className="gp__card gp__card--you">
+          <span className="gp__label">You</span>
+          <span className="gp__fig" aria-hidden="true">$5K – $10K</span>
+          <p className="gp__text">{YOU}</p>
+        </Reveal>
+      </div>
+    </div>
+  )
+}
+
+const STAGES = method.stages.map((s, i) => ({ ...s, more: [O_ATTRACT, O_CLOSE, O_REPEAT][i] }))
 
 export default function Method() {
-  const [them, you] = method.intro
-  const [outroAttract, outroClose, outroRepeat, outroEnd] = method.outro
-
   return (
-    <section className="section section--navy method">
-      <Wave color="var(--tint-mint)" />
-      <span className="method__grid" aria-hidden="true" />
-      <div className="container container--narrow center">
-        <Reveal as="h2" className="h2 h2--onDark">{method.headline}</Reveal>
-      </div>
-
-      {/* Them vs you */}
-      <div className="container versus">
-        <Reveal variant="left" className="versus__card versus__card--them">
-          <span className="versus__icon" aria-hidden="true"><Icon name="trophy" size={34} /></span>
-          <p>{them}</p>
-        </Reveal>
-        <span className="versus__vs" aria-hidden="true" />
-        <Reveal delay={120} variant="right" className="versus__card versus__card--you">
-          <span className="versus__icon" aria-hidden="true"><Icon name="coin" size={30} /></span>
-          <p>{you}</p>
-        </Reveal>
-      </div>
-
-      <div className="container container--narrow center">
-        <Reveal as="p" className="method__question"><strong>{method.question}</strong></Reveal>
-        <Reveal as="p" className="method__secret">{method.secret}</Reveal>
-        <Reveal as="p" variant="none" className="method__words" aria-label="Attract. Close. Repeat.">
-          <span className="w-attract">Attract.</span> <span className="w-close">Close.</span>{' '}
-          <span className="w-repeat">Repeat.</span>
-        </Reveal>
-      </div>
-
-      <div className="container">
-        <ol className="stages">
-          {method.stages.map((s, i) => (
-            <Reveal as="li" key={s.key} delay={i * 180} variant="pop" className={`stage stage--${s.key}`}>
-              <div className="stage__head">
-                <span className="stage__icon"><Icon name={stageIcon[s.key]} size={30} /></span>
-              </div>
-              <h3 className="stage__title">{s.title}</h3>
-              <p className="stage__text">{s.text}</p>
-              {i < 2 && <span className="stage__arrow" aria-hidden="true" />}
+    <section className="mx">
+      <div className="mx__wrap">
+        {/* headline on the left; them over you on the right, each led by its price range (figures from the copy) */}
+        {CLASSIC ? (
+        <div className="mx__top">
+          <Reveal as="h2" className="mx__h2">{method.headline}</Reveal>
+          <div className="mx__vs">
+            <Reveal className="mx__row mx__row--them">
+              <span className="mx__fig" aria-hidden="true"><span className="mx__label">Them</span>$100K – $500K</span>
+              <p>{THEM}</p>
             </Reveal>
+            <Reveal delay={120} className="mx__row mx__row--you">
+              <span className="mx__fig" aria-hidden="true"><span className="mx__label">You</span>$5K – $10K</span>
+              <p>{YOU}</p>
+            </Reveal>
+          </div>
+        </div>
+        ) : <Gap />}
+
+        <div className="mx__secret">
+          <Reveal as="p" className="mx__q">{method.question}</Reveal>
+          <Reveal as="p" className="mx__lead">{method.secret}</Reveal>
+        </div>
+
+        <ol className="mx__stack">
+          {STAGES.map((s, i) => (
+            <li key={s.key} className={`mx__card mx__card--${s.key}`} style={{ '--i': i }}>
+              <div>
+                <h3 className="mx__title">{s.title}<i>.</i></h3>
+              </div>
+              <div>
+                <p className="mx__text">{s.text}</p>
+                <p className="mx__more">{s.more}</p>
+              </div>
+            </li>
           ))}
         </ol>
-        <svg className="stages__loop" viewBox="0 0 1000 70" aria-hidden="true">
-          <defs>
-            <marker id="loopHead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-              <path d="M0 0L10 5L0 10z" fill="#2E74B5" />
-            </marker>
-            <linearGradient id="loopGrad" x1="1" x2="0" y1="0" y2="0">
-              <stop offset="0" stopColor="#1F9E6E" />
-              <stop offset="1" stopColor="#2E74B5" />
-            </linearGradient>
-          </defs>
-          <path d="M833 4 C 833 60, 760 64, 500 64 C 240 64, 167 60, 167 8" fill="none" stroke="url(#loopGrad)" strokeWidth="2.5" strokeDasharray="7 7" markerEnd="url(#loopHead)" />
-        </svg>
-      </div>
 
-      {/* Outro: one row per stage, then the closing line */}
-      <div className="container container--narrow">
-        <ul className="outro">
-          {[outroAttract, outroClose, outroRepeat].map((p, i) => (
-            <Reveal as="li" key={i} delay={i * 140} variant="left" className={`outro__row stage--${outroKeys[i]}`}>
-              <span className="stage__icon"><Icon name={stageIcon[outroKeys[i]]} size={26} /></span>
-              <p>{p}</p>
-            </Reveal>
-          ))}
-        </ul>
-        <Reveal as="p" className="method__end">{outroEnd}</Reveal>
-        <div className="center">
+        <div className="mx__close">
+          <Reveal as="p" className="mx__end">{O_END}</Reveal>
           <CtaButton>{method.cta}</CtaButton>
         </div>
       </div>

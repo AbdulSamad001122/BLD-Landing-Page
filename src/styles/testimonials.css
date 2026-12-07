@@ -1,0 +1,85 @@
+/* ==========================================================================
+   Testimonials — sharp dark cards on the light page background (site theme; blinds stay hero-only).
+   ========================================================================== */
+
+.tsec {
+  position: relative; overflow: hidden;
+  background: var(--white); color: var(--body); /* light page background; the cards stay dark */
+  padding: 96px 0 104px;
+}
+.tsec__inner { position: relative; max-width: 1440px; padding: 0 56px; } /* same edges as the hero */
+
+.tcards { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: stretch; }
+
+.tcard2 {
+  --card: #13212e;   /* card surface: a lifted Deep Space Blue */
+  --gap: var(--white); /* dividers = section background, so they read as cuts through the card */
+  margin: 0; display: flex; flex-direction: column;
+  background: var(--card); border-radius: 0;
+  box-shadow: 0 24px 50px rgba(0, 48, 73, .18);
+  opacity: 0; transform: translateY(28px);
+  transition: opacity .8s cubic-bezier(.2, .7, .2, 1), transform .8s cubic-bezier(.2, .7, .2, 1);
+  transition-delay: calc(var(--i) * 160ms);
+}
+.tsec.is-in .tcard2 { opacity: 1; transform: none; }
+/* staggered: first card sits higher, second lower (equal heights kept: each gives up the same 56px) */
+.tcard2:nth-child(odd)  { margin-bottom: 56px; }
+.tcard2:nth-child(even) { margin-top: 56px; }
+
+.tcard2__main { flex: 1; padding: 38px 40px 42px; }
+.tcard2__headline { /* attention-grabbing line, hero-style */
+  margin: 0 0 18px; font-family: var(--font-head); font-weight: 600; color: var(--white);
+  font-size: clamp(24px, 2.2vw, 31px); line-height: 1.1; letter-spacing: -.02em; text-wrap: balance;
+}
+.tcard2__quote {
+  margin: 0; font-size: clamp(16px, 1.25vw, 18px); line-height: 1.55; font-weight: 400;
+  color: var(--gray); text-wrap: pretty;
+}
+.tcard2__quote strong { font-weight: 600; color: #a9cbe0; } /* Jake's revenue line, in the blinds' pale blue */
+
+/* bottom strip: name/company | square photo, split by thin gaps */
+.tcard2__foot {
+  display: grid; grid-template-columns: minmax(0, 1fr) 120px; align-items: stretch;
+  border-top: 2px solid var(--gap);
+}
+.tcard2__who { align-self: center; padding: 20px 20px 20px 40px; font-size: 16px; line-height: 1.45; color: var(--white); }
+.tcard2__name { font-weight: 600; }
+.tcard2__company { display: block; color: var(--gray); font-weight: 400; }
+.tcard2__photo {
+  width: 120px; height: 120px; object-fit: cover; display: block;
+  border-left: 2px solid var(--gap);
+  filter: grayscale(1) contrast(1.05);
+  transition: filter .4s;
+}
+.tcard2:hover .tcard2__photo { filter: none; }
+
+/* accent bar in the hero-blinds colours (instead of orange) */
+.tcard2__bar { display: block; height: 8px; }
+.tcard2__bar--deep { background: linear-gradient(90deg, #0d5683, #4a8fbb 60%, #a9cbe0); }
+.tcard2__bar--light { background: linear-gradient(90deg, #4a8fbb, #a9cbe0 70%, #d6e6f0); }
+
+@media (max-width: 1024px) {
+  .tsec__inner { padding: 0 32px; }
+  .tcards { gap: 24px; }
+  .tcard2__main { padding: 32px 30px 36px; }
+  .tcard2__who { padding-left: 30px; }
+  .tcard2__foot { grid-template-columns: minmax(0, 1fr) 108px; }
+  .tcard2__photo { width: 108px; height: 108px; }
+}
+@media (max-width: 860px) {
+  .tsec { padding: 80px 0 88px; }
+  .tcards { grid-template-columns: 1fr; gap: 28px; }
+  .tcard2:nth-child(odd), .tcard2:nth-child(even) { margin: 0; } /* stacked: no stagger */
+}
+@media (max-width: 640px) {
+  .tsec__inner { padding: 0 16px; }
+  .tcard2__main { padding: 30px 22px 34px; }
+    .tcard2__headline { font-size: 23px; margin-bottom: 14px; }
+  .tcard2__quote { font-size: 16px; }
+  .tcard2__who { padding: 16px 14px 16px 22px; font-size: 15px; }
+  .tcard2__foot { grid-template-columns: minmax(0, 1fr) 92px; }
+  .tcard2__photo { width: 92px; height: 92px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tcard2 { opacity: 1; transform: none; transition: none; }
+}

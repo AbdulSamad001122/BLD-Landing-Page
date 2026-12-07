@@ -22,9 +22,9 @@ export function useInView(options = { threshold: 0.18 }) {
   return [ref, inView]
 }
 
-/** Reveal on scroll. `variant`: up | left | right | zoom | pop. `delay` in ms for staggering. */
-export function Reveal({ as: Tag = 'div', delay = 0, variant = 'up', className = '', children, ...rest }) {
-  const [ref, inView] = useInView()
+/** Reveal on scroll. `variant`: up | left | right | zoom | pop. `delay` in ms for staggering. `options` = IntersectionObserver options. */
+export function Reveal({ as: Tag = 'div', delay = 0, variant = 'up', className = '', options, children, ...rest }) {
+  const [ref, inView] = useInView(options)
   return (
     <Tag
       ref={ref}

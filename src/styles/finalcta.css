@@ -1,0 +1,54 @@
+/* ==========================================================================
+   Final CTA — "You already know $100K+ contracts are out there." Light, centred, minimal.
+   ========================================================================== */
+
+.fc {
+  padding: 112px 0 0; color: var(--body); text-align: center;
+  background:
+    radial-gradient(900px 520px at 50% 0%, rgba(102, 155, 188, .16), transparent 70%),
+    radial-gradient(700px 420px at 50% 100%, rgba(193, 18, 31, .06), transparent 70%),
+    var(--white);
+}
+.fc__wrap { max-width: 1160px; margin: 0 auto; padding: 0 56px; } /* wider: less wrapping, shorter section */
+
+.fc__h2 {
+  max-width: 1000px; margin: 0 auto 36px; font-family: var(--font-head); font-weight: 600; color: #00223a;
+  font-size: clamp(34px, 4vw, 56px); line-height: 1.08; letter-spacing: -.025em; text-wrap: balance;
+}
+.fc__mark { /* red highlight sweeps in behind the figure, like the hero */
+  padding: 0 .1em; color: inherit; white-space: nowrap;
+  background: linear-gradient(var(--red), var(--red)) no-repeat left center / 0% 100%;
+  transition: background-size .7s cubic-bezier(.65, 0, .35, 1) .45s, color .35s .6s;
+}
+.fc__h2.is-in .fc__mark { background-size: 100% 100%; color: var(--white); }
+
+.fc__p { max-width: 880px; margin: 0 auto 16px; font-size: clamp(19px, 1.6vw, 23px); line-height: 1.55; text-wrap: balance; }
+.fc__q { max-width: 1100px; margin: 32px auto; font-family: var(--font-head); font-weight: 600; color: #00223a; font-size: clamp(24px, 2.4vw, 34px); line-height: 1.2; letter-spacing: -.015em; text-wrap: balance; }
+/* edge-to-edge blue band at the foot of the page */
+.fc__band {
+  position: relative; margin-top: 72px; overflow: hidden; color: #e3edf3; text-align: left;
+  background:
+    radial-gradient(700px 360px at 85% 0%, rgba(169, 203, 224, .28), transparent 70%),
+    linear-gradient(110deg, #001a2e 0%, #0d3f63 45%, #0d5683 75%, #4a8fbb 100%);
+}
+.fc__band-in {
+  max-width: 1160px; margin: 0 auto; padding: 64px 56px;
+  display: flex; align-items: center; justify-content: space-between; gap: 48px;
+}
+.fc__band-text { margin: 0; max-width: 640px; font-size: clamp(20px, 1.8vw, 26px); line-height: 1.45; font-weight: 300; color: var(--white); text-wrap: balance; }
+.fc__cta { flex: none; }
+
+@media (max-width: 860px) {
+  .fc { padding: 96px 0 0; }
+  .fc__band { margin-top: 56px; text-align: center; }
+  .fc__band-in { flex-direction: column; gap: 28px; padding: 48px 24px 56px; }
+  .fc__wrap { padding: 0 24px; }
+}
+@media (max-width: 640px) {
+  .fc__wrap { padding: 0 16px; }
+  .fc__mark { white-space: normal; }
+  .fc__p { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fc__mark { transition: none; background-size: 100% 100%; color: var(--white); }
+}

@@ -1,0 +1,49 @@
+/* ==========================================================================
+   Bio — "I'm David Ledgerwood…". Light section, minimal: portrait + copy, type and space do the work.
+   ========================================================================== */
+
+.bo {
+  padding: 128px 0 136px; color: var(--body);
+  background: radial-gradient(900px 600px at 15% 30%, rgba(102, 155, 188, .12), transparent 70%), var(--white);
+}
+.bo__wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 88px; align-items: start; max-width: 1180px; margin: 0 auto; padding: 0 56px; }
+
+/* portrait: stays in view while the story is read */
+.bo__media { position: sticky; top: 112px; }
+.bo__photo { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 30%; filter: grayscale(1) contrast(1.05); transition: filter .5s; }
+.bo__media:hover .bo__photo { filter: none; }
+.bo__bar { display: block; height: 8px; background: linear-gradient(90deg, #0d5683, #4a8fbb 60%, #a9cbe0); }
+
+.bo__intro {
+  margin: 0 0 40px; font-family: var(--font-head); font-weight: 600; color: #00223a;
+  font-size: clamp(24px, 2.4vw, 34px); line-height: 1.2; letter-spacing: -.015em; text-wrap: balance;
+}
+
+.bo__stats { list-style: none; margin: 0 0 40px; padding: 28px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; border-top: 1px solid rgba(0, 34, 58, .12); border-bottom: 1px solid rgba(0, 34, 58, .12); }
+.bo__stats li { display: flex; flex-direction: column; gap: 8px; }
+.bo__stats b { font-family: var(--font-head); font-weight: 300; color: #00223a; font-size: clamp(36px, 3.4vw, 52px); line-height: 1; letter-spacing: -.03em; }
+.bo__stats span { font-size: 14px; font-weight: 600; line-height: 1.35; color: rgba(0, 34, 58, .55); }
+
+.bo__body p { margin: 0 0 18px; font-size: 18px; line-height: 1.7; text-wrap: pretty; }
+
+.bo__contrast { margin: 40px 0; padding-left: 28px; border-left: 3px solid var(--red); }
+.bo__contrast p { margin: 0 0 12px; font-size: 18px; line-height: 1.6; }
+.bo__punch { margin: 0 !important; font-family: var(--font-head); font-weight: 600; color: #00223a; font-size: clamp(28px, 2.8vw, 40px) !important; line-height: 1.1 !important; letter-spacing: -.02em; }
+
+.bo__quiz { margin-top: 28px !important; padding-top: 24px; border-top: 1px solid rgba(0, 34, 58, .12); font-weight: 700; color: #00223a; }
+
+@media (max-width: 1024px) {
+  .bo__wrap { gap: 56px; padding: 0 32px; }
+}
+@media (max-width: 860px) {
+  .bo { padding: 88px 0 96px; }
+  .bo__wrap { grid-template-columns: 1fr; gap: 40px; }
+  .bo__media { position: static; max-width: 360px; }
+  .bo__stats { grid-template-columns: repeat(3, 1fr); gap: 14px; }
+}
+@media (max-width: 640px) {
+  .bo__wrap { padding: 0 16px; }
+  .bo__stats b { font-size: 30px; }
+  .bo__stats span { font-size: 12px; }
+  .bo__body p, .bo__contrast p { font-size: 17px; }
+}
