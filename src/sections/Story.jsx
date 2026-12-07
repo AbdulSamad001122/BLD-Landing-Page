@@ -5,8 +5,8 @@ import CaseStudy from './CaseStudy.jsx'
 import StoryLetter from './StoryLetter.jsx'
 import StorySplit from './StorySplit.jsx'
 
-/** Layout switch: ?story=letter → version A (editorial letter), ?story=split → version B (split). Default = current layout. */
-const VARIANT = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('story') : null
+/** Layout switch: default = version B (split, final). ?story=letter → version A (editorial letter), ?story=classic → old layout. */
+const VARIANT = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('story') || 'split' : 'split'
 
 /*
  * "From a $1.2M Ceiling to $4.8M in 18 Months…" — the story section, in the site design language:
