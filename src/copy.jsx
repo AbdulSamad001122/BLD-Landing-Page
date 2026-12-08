@@ -6,8 +6,8 @@
  * and Jake's quote opens with " but never closes.
  */
 
-// Where every quiz button points: the quiz page (quiz.html, built by Vite as a second entry).
-export const QUIZ_URL = '/quiz.html'
+// Where every quiz button points: the quiz page, served at /quiz (clean URL; see vercel.json + vite.config.js).
+export const QUIZ_URL = '/quiz'
 
 export const hero = {
   eyebrow: 'For agencies, SaaS, and service firms:',
