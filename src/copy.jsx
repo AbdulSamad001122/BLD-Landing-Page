@@ -6,8 +6,8 @@
  * and Jake's quote opens with " but never closes.
  */
 
-// Where every quiz button points. Swap for the real quiz route/URL.
-export const QUIZ_URL = '#quiz'
+// Where every quiz button points: the quiz page (quiz.html, built by Vite as a second entry).
+export const QUIZ_URL = '/quiz.html'
 
 export const hero = {
   eyebrow: 'For agencies, SaaS, and service firms:',
