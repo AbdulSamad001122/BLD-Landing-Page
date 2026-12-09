@@ -83,3 +83,5 @@
 @media (prefers-reduced-motion: reduce) {
   .tcard2 { opacity: 1; transform: none; transition: none; }
 }
+/* anonymized testimonial: a user icon in the photo's square */
+.tcard2__photo--icon { display: grid; place-items: center; background: rgba(255, 255, 255, .06); color: #a9cbe0; }

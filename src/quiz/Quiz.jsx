@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { SCREENS, LOGO_LABEL, LOGO_NAMES } from './quizData.js'
+import { SCREENS, GROUPS, LOGO_LABEL, LOGO_NAMES } from './quizData.js'
 import { EXTRAS } from './extras.js'
 import Blinds from '../components/Blinds.jsx'
 import { delay, rich, Arrow, Tick, Btn } from './ui.jsx'
@@ -39,7 +39,7 @@ const HERO_BLINDS = [
  * The quiz: layout modelled on the Sacred Sisterhood quiz.
  * Questions: split screen, navy question panel on the left, answers on a light panel on the right.
  * Response slides: a chat thread with Ledge, or a photo layout (see extras.js).
- * Copy comes from quizData.js. No branching yet: doc order (design preview).
+ * Copy comes from quizData.js. Branching follows the doc's screen labels (see nextId).
  */
 
 const LEDGE = '/images/ledge.webp'
@@ -54,6 +54,55 @@ const ex = (s) => EXTRAS[s.id] || {}
 
 /* the quiz screens in doc order; the result page comes later */
 const FLOW = SCREENS
+const AT = Object.fromEntries(FLOW.map((x, i) => [x.id, i]))
+
+/*
+ * where each screen leads, per the doc's labels:
+ *  Q2 answer picks the response slide and the segment: A → 2A + Segment A, B & C → 2B&C + Segment B, D → 2D + Segment C
+ *  Segment A Q4: A → 4A, B & C → 4B&C, D → 4D. Segment B Q3 → slide 3A–3D, Q4 → slide 4A–4D (one per answer)
+ *  each segment ends at the calculator. Calculator Q7 ("What happened to it?") follows up on a "Yes" in Q6,
+ *  so "Not yet" goes on to the feedback question.
+ * Anything else (or no answer yet, when a screen is opened from the Screens panel): the next screen in doc order.
+ */
+function nextId(id, a) {
+  const k = a[id]
+  switch (id) {
+    case 'q2': return k && { A: 'q2-a', B: 'q2-bc', C: 'q2-bc', D: 'q2-d' }[k]
+    case 'q2-a': return 'a3'
+    case 'q2-bc': return 'b3'
+    case 'q2-d': return 'c-clarity'
+    case 'a4': return k && { A: 'a4-a', B: 'a4-bc', C: 'a4-bc', D: 'a4-d' }[k]
+    case 'a4-a': case 'a4-bc': case 'a4-d': return 'a5'
+    case 'a8': return 'calc'
+    case 'b3': return k && `b3-${k.toLowerCase()}`
+    case 'b3-a': case 'b3-b': case 'b3-c': case 'b3-d': return 'b4'
+    case 'b4': return k && `b4-${k.toLowerCase()}`
+    case 'b4-a': case 'b4-b': case 'b4-c': case 'b4-d': return 'b5'
+    case 'b7': return 'calc'
+    case 'calc6': return k === 'C' ? 'feedback' : null
+    default: return null
+  }
+}
+const nextIdx = (i, a) => { const id = nextId(FLOW[i].id, a); return id && id in AT ? AT[id] : i + 1 }
+
+/* "Continue to Q4": the number of the next numbered question on this visitor's route (plain "Continue" if none) */
+function ctaLabel(i, a) {
+  for (let j = nextIdx(i, a), n = 0; j < FLOW.length && n < 10; j = nextIdx(j, a), n++) {
+    if (FLOW[j].type !== 'slide') { const num = EXTRAS[FLOW[j].id]?.num; return num ? `Continue to Q${num}` : 'Continue' }
+  }
+  return 'Continue'
+}
+
+/* the route this visitor is on (unanswered questions read as their first answer), for the progress bar */
+function routeOf(a) {
+  const path = [0]
+  while (path[path.length - 1] < FLOW.length - 1) {
+    const i = path[path.length - 1]
+    const s = FLOW[i]
+    path.push(nextIdx(i, s.options && !a[s.id] ? { ...a, [s.id]: s.options[0].key } : a))
+  }
+  return path
+}
 
 /** sets the listed phrases in the accent colour */
 function withHl(text, phrases = []) {
@@ -181,7 +230,7 @@ function QuestionLeft({ s, meta, track }) {
 }
 
 function metaFor(s) {
-  if (s.calc) return `The $100K+ Calculator · ${s.calc} of 7`
+  if (s.calc) return "The $100K+ Calculator" // the doc's own heading for this part; no added counter
   if (ex(s).num) return `Question ${ex(s).num}`
   return null
 }
@@ -251,8 +300,12 @@ function Capture({ s }) {
     <Split
       tone="capture"
       left={<>
-        <div className="v2-loader v2-in" aria-hidden="true"><span /><span /><span /></div>
-        <h2 className="v2-title v2-in" style={delay(1)}>{withHl(s.headline, ['Calculating…'])}</h2>
+        <h2 className="v2-title v2-in" style={delay(1)}>
+          {/* the doc's "Calculating…": the red pill carries a light sweep and its three dots rise in a wave */}
+          {s.headline.split('Calculating…')[0]}
+          <span className="v2-hl v2-calc">Calculating<span className="v2-calc__dots" aria-hidden="true"><i /><i /><i /></span><span className="v2-sr">…</span></span>
+          {s.headline.split('Calculating…')[1]}
+        </h2>
         <p className="v2-sub v2-sub--lead v2-in" style={delay(2)}>{s.listIntro}</p>
         <ul className="v2-ticks">
           {s.list.map((t, i) => <li key={t} className="v2-in" style={delay(3 + i)}><span><Tick /></span>{t}</li>)}
@@ -281,43 +334,45 @@ const YouIcon = () => (
     <path d="M4.5 20c.8-4 3.9-6.2 7.5-6.2s6.7 2.2 7.5 6.2" fill="currentColor" />
   </svg>
 )
-function Chat({ s, echo, bold = [], next }) {
-  const lines = [s.headline, ...(s.sub ? [s.sub] : []), ...s.body, ...(s.closer ? [s.closer] : [])]
-  // v2's key phrases in bold: the first line holding each phrase gets it wrapped in ** (rich() renders it)
-  bold.forEach((p) => {
-    const at = lines.findIndex((t) => t.includes(p))
-    if (at >= 0) lines[at] = lines[at].replace(p, `**${p}**`)
-  })
-  const lead = (i) => i === 0 || (s.closer && i === lines.length - 1)
-  const start = echo ? 2000 : 1450 // Ledge "types" first
+/* ---- other ways to show the response slides (the ones after an answer). Same doc copy as the chat. ---- */
+function withBold(s, bold = []) {
+  const body = [...s.body]
+  bold.forEach((p) => { const at = body.findIndex((t) => t.includes(p)); if (at >= 0) body[at] = body[at].replace(p, `**${p}**`) })
+  return body
+}
+
+/* reply slide, option 1 (the client's pick): your answer, then the reply. The answer they picked sits on the left as a quote card; the response
+   reads on the right like an editorial page. */
+function AnswerReply({ s, echo, echoHl, bold, next, cta }) {
+  const body = withBold(s, bold)
   return (
-    <section className="v2-slide v2-slide--chat">
-      <div className="v2-chat-side v2-chat-side--l"><Blinds strips={CHAT_BLINDS} className="blinds--chat" /></div>
-      <div className="v2-chat-side v2-chat-side--r"><Blinds strips={[...CHAT_BLINDS].reverse()} className="blinds--chat" /></div>
-      <div className="v2-chat">
-        <div className="v2-chat__thread">
-          {echo && (
-            <div className="v2-msg v2-msg--me v2-in" style={delay(0, 150)}>
-              <p className="v2-bub v2-bub--me">{echo}</p>
-              <span className="v2-msg__av v2-msg__av--me"><YouIcon /></span>
-            </div>
-          )}
-          <div className="v2-msg v2-msg--ledge">
-            <img className="v2-msg__av v2-in" style={delay(0, echo ? 700 : 150)} src={LEDGE} alt="Ledge" />
-            <div className="v2-msg__col">
-              <p className="v2-bub v2-typing" style={{ animationDelay: `${echo ? 700 : 150}ms` }} aria-hidden="true"><i /><i /><i /></p>
-              {lines.map((t, i) => (
-                <p key={i} className={`v2-bub v2-in ${lead(i) ? 'v2-bub--lead' : ''} ${t.startsWith('>') ? 'v2-bub--callout' : ''}`} style={delay(i, start, 170)}>
-                  {rich(t.replace(/^>/, ''))}
-                </p>
-              ))}
-            </div>
-          </div>
+    <section className="v2-ar">
+      <div className="v2-ar__side">
+        <Blinds strips={PANEL_BLINDS} className="v2-blinds" />
+        {echo && (
+          <figure className="v2-ar__quote v2-in">
+            <span className="v2-ar__mark" aria-hidden="true">“</span>
+            <blockquote>{withHl(echo, echoHl)}</blockquote>
+            <span className="v2-ar__you" aria-hidden="true"><YouIcon /></span>
+          </figure>
+        )}
+      </div>
+      <div className="v2-ar__main">
+        <div className="v2-ar__text">
+          <h2 className="v2-ar__h v2-in" style={delay(0, 250)}>{noCaps(s.headline)}</h2>
+          {body.map((t, i) => <p key={i} className={`v2-ar__p v2-in ${i === 0 ? 'is-first' : ''}`} style={delay(i + 1, 250, 110)}>{rich(t)}</p>)}
+          <div className="v2-ar__cta v2-in" style={delay(body.length + 1, 250, 110)}><Btn onClick={next}>{cta}</Btn></div>
         </div>
-        <div className="v2-chat__foot v2-in" style={delay(lines.length, start, 170)}><Btn onClick={next} /></div>
       </div>
     </section>
   )
+}
+
+/* the doc sets a few headlines in capitals; the quiz shows them in sentence case (no all-caps), same words */
+function noCaps(t = '') {
+  const letters = t.replace(/[^A-Za-z]/g, '')
+  if (letters.length < 6 || letters.replace(/[^A-Z]/g, '').length / letters.length < 0.8) return t
+  return t.charAt(0) + t.slice(1).toLowerCase()
 }
 
 /* "Here's the good news: ..." -> lead-in before the colon set in navy; words unchanged */
@@ -327,105 +382,142 @@ function leadIn(text) {
   return <><span className="v2-ps__lead">{text.slice(0, at + 1)}</span>{rich(text.slice(at + 1))}</>
 }
 
-/* long response slide (Q3 slide) laid out like a real web page: real photos, doc copy only, one type scale
-   (display = headline, h = section lines, sub = lead paragraphs, body = the rest) */
-function PhotoStory({ s, ph, next }) {
+function StepCopy({ s, st, headline }) {
   const b = s.body
+  return <>
+    {headline && st.headline && <h2 className="v2-ps__h v2-in">{noCaps(s.headline)}</h2>}
+    {st.lead != null && <p className="v2-ps__sub v2-in">{leadIn(b[st.lead])}</p>}
+    {st.head != null && <h3 className="v2-ps__h v2-in" style={delay(1)}>{rich(b[st.head])}</h3>}
+    {(st.big || []).map((i, k) => <p key={i} className="v2-ps__sub v2-tour__big v2-in" style={delay(k + 1)}>{rich(b[i])}</p>)}
+    {(st.text || []).map((i, k) => <p key={i} className="v2-ps__p v2-in" style={delay(k + 2)}>{rich(b[i])}</p>)}
+    {st.punch != null && <p className="v2-ps__sub v2-ps__pull v2-in" style={delay(4)}>{rich(b[st.punch])}</p>}
+    {st.closer && <p className="v2-ps__h v2-tour__closer v2-in" style={delay(5)}>{s.closer}</p>}
+  </>
+}
+/* how far the visitor has scrolled through the page (0–1), for the scroll options' reading bar */
+function useScrolled() {
+  const [p, setP] = useState(0)
+  useEffect(() => {
+    const on = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight
+      setP(max > 0 ? Math.min(1, window.scrollY / max) : 1)
+    }
+    on()
+    window.addEventListener('scroll', on, { passive: true })
+    window.addEventListener('resize', on)
+    return () => { window.removeEventListener('scroll', on); window.removeEventListener('resize', on) }
+  }, [])
+  return p
+}
+/* pinned to the bottom of the scroll options: how much is left, and Continue always in reach */
+/* the long Q3 slide: its parts as cards that pile up on each other as you scroll, on the navy blinds. The bar at
+   the bottom says "Keep scrolling" (and scrolls on to the next card) until the last card is in view; then it turns
+   into the Continue button. No stock photos: only the last card has Ledge's photo. */
+function StackScroll({ s, steps, next, cta }) {
+  const p = useScrolled()
+  const done = p > 0.97
+  const more = () => window.scrollBy({ top: Math.round(window.innerHeight * 0.75), behavior: 'smooth' })
   return (
-    <div className="v2-ps">
-      <section className="v2-ps__hero">
-        <img className="v2-ps__heroimg" src={ph.hero.img} alt="" />
-        <Blinds strips={HERO_BLINDS} className="v2-ps__blinds" />
-        <div className="v2-ps__wrap">
-          <h2 className="v2-ps__display v2-in">{s.headline}</h2>
-          {ph.hero.text.map((i, k) => <p key={i} className="v2-ps__sub v2-ps__sub--light v2-in" style={delay(k + 1)}>{rich(b[i])}</p>)}
+    <section className="v2-pile">
+      <div className="v2-pile__bg"><Blinds strips={PANEL_BLINDS} className="v2-blinds" /></div>
+      <div className="v2-pile__list">
+        {steps.map((st, i) => (
+          <article key={i} className={`v2-pile__card ${st.ledge ? 'has-ledge' : ''}`} style={{ '--i': i }}>
+            {st.ledge && <div className="v2-pile__ledge"><Blinds strips={PANEL_BLINDS} className="v2-blinds" /><img src={st.ledge} alt="Ledge" /></div>}
+            <div className="v2-pile__copy">
+              {st.headline && <h2 className="v2-pile__title">{noCaps(s.headline)}</h2>}
+              <StepCopy s={s} st={st} />
+            </div>
+          </article>
+        ))}
+      </div>
+      <div className="v2-readbar">
+        <div className="v2-readbar__inner">
+          <div className="v2-readbar__track" aria-hidden="true"><span style={{ width: `${Math.round(p * 100)}%` }} /></div>
+          {done ? <Btn onClick={next}>{cta}</Btn> : <Btn onClick={more} down>Keep scrolling</Btn>}
         </div>
-      </section>
-
-      <section className="v2-ps__row v2-ps__wrap">
-        <figure className="v2-ps__photo v2-in"><img src={ph.lean.img} alt="" /></figure>
-        <div className="v2-ps__copy">
-          <p className="v2-ps__sub v2-in" style={delay(1)}>{leadIn(b[ph.lean.lead])}</p>
-          <h3 className="v2-ps__h v2-in" style={delay(2)}>{b[ph.lean.head]}</h3>
-          {ph.lean.text.map((i, k) => <p key={i} className="v2-ps__p v2-in" style={delay(k + 3)}>{rich(b[i])}</p>)}
-        </div>
-      </section>
-
-      <section className="v2-ps__dark">
-        <div className="v2-ps__row v2-ps__row--flip v2-ps__wrap">
-          <figure className="v2-ps__photo v2-in"><img src={ph.big.img} alt="" /></figure>
-          <div className="v2-ps__copy">
-            <h3 className="v2-ps__h v2-in" style={delay(1)}>{rich(b[ph.big.head])}</h3>
-            {ph.big.text.map((i, k) => <p key={i} className="v2-ps__p v2-in" style={delay(k + 2)}>{rich(b[i])}</p>)}
-          </div>
-        </div>
-        <div className="v2-ps__wrap v2-ps__stat">
-          <b className="v2-in" aria-hidden="true">{ph.stat.num}<small>%</small></b>
-          <div>
-            <p className="v2-ps__p v2-in" style={delay(1)}>{rich(b[ph.stat.at])}</p>
-            <p className="v2-ps__sub v2-ps__sub--light v2-ps__punch v2-in" style={delay(2)}>{rich(b[ph.punch])}</p>
-          </div>
-        </div>
-      </section>
-
-      <section className="v2-ps__end v2-ps__wrap">
-        {ph.end.map((i, k) => <p key={i} className="v2-ps__p v2-in" style={delay(k)}>{rich(b[i])}</p>)}
-        {s.closer && <p className="v2-ps__h v2-in" style={delay(2)}>{s.closer}</p>}
-        <div className="v2-s-cta v2-in" style={delay(3)}><Btn onClick={next} /></div>
-      </section>
-    </div>
+      </div>
+    </section>
   )
 }
 
-/* any response slide on the photo layout: photo hero (with the landing blinds on its empty left side) holding
-   the headline lines, then the body as one reading column. Doc copy only, same type scale as PhotoStory.
-   Short slides (two paragraphs or less) keep everything, Continue included, in the hero. */
-function PhotoSlide({ s, e, next }) {
+/* the other response slides: same split as the "Your answer" reply. The headline (and any line around it) sits
+   on the navy blinds on the left, staying in view; the rest of the copy reads on the right. Doc copy only. */
+function PhotoSlide({ s, e, next, cta }) {
   const body = s.body || []
-  const short = body.length <= 2
-  const para = (p, i, k, light) => {
+  const para = (p, i) => {
     const callout = p.startsWith('>')
     const t = callout ? p.slice(1) : p
     const pull = callout || (t.startsWith('**') && t.endsWith('**'))
-    return <p key={i} className={`${pull ? 'v2-ps__sub v2-ps__pull' : 'v2-ps__p'} ${light ? 'is-light' : ''} v2-in`} style={delay(k)}>{rich(t)}</p>
+    return <p key={i} className={`${pull ? 'v2-ps__sub v2-ps__pull' : 'v2-ar__p'} ${i === 0 && !pull ? 'is-first' : ''} v2-in`} style={delay(Math.min(i, 8) + 1, 250, 110)}>{rich(t)}</p>
   }
   return (
-    <div className="v2-ps">
-      <section className={`v2-ps__hero ${short ? 'v2-ps__hero--full' : ''}`}>
-        <img className="v2-ps__heroimg" src={e.img} alt="" style={e.pos ? { objectPosition: e.pos } : undefined} />
-        <Blinds strips={HERO_BLINDS} className="v2-ps__blinds" />
-        <div className="v2-ps__wrap">
-          {s.pre && <p className="v2-ps__sub v2-ps__sub--light v2-in">{s.pre}</p>}
-          <h2 className="v2-ps__display v2-in" style={delay(1)}>{s.headline}</h2>
-          {s.cite && <p className="v2-ps__sub v2-ps__sub--light v2-in" style={delay(2)}>{s.cite}</p>}
-          {s.sub && <p className="v2-ps__sub v2-ps__sub--light v2-in" style={delay(2)}>{s.sub}</p>}
-          {short && <>
-            {body.map((p, i) => para(p, i, i + 3, true))}
-            {s.closer && <p className="v2-ps__h is-light v2-in" style={delay(5)}>{s.closer}</p>}
-            <div className="v2-s-cta v2-in" style={delay(6)}><Btn onClick={next} /></div>
-          </>}
+    <section className="v2-ar v2-ar--slide">
+      <div className="v2-ar__side">
+        <Blinds strips={PANEL_BLINDS} className="v2-blinds" />
+        {e.img && <img className="v2-ar__img" src={e.img} alt="" style={e.pos ? { objectPosition: e.pos } : undefined} />}
+        <div className="v2-ar__head">
+          {s.pre && <p className="v2-ar__pre v2-in">{s.pre}</p>}
+          <h2 className="v2-ar__display v2-in" style={delay(1)}>{withHl(noCaps(s.headline), e.hl)}</h2>
+          {s.cite && <p className="v2-ar__pre v2-in" style={delay(2)}>{s.cite}</p>}
+          {s.sub && <p className="v2-ar__pre v2-in" style={delay(2)}>{s.sub}</p>}
         </div>
-      </section>
-      {!short && (
-        <section className="v2-ps__end v2-ps__wrap">
-          {body.map((p, i) => para(p, i, Math.min(i, 6)))}
-          {s.closer && <p className="v2-ps__h v2-in" style={delay(7)}>{s.closer}</p>}
-          <div className="v2-s-cta v2-in" style={delay(8)}><Btn onClick={next} /></div>
-        </section>
-      )}
-    </div>
+      </div>
+      <div className="v2-ar__main">
+        <div className="v2-ar__text">
+          {body.map(para)}
+          {s.closer && <p className="v2-ar__closer v2-in" style={delay(Math.min(body.length, 8) + 1, 250, 110)}>{s.closer}</p>}
+          <div className="v2-ar__cta v2-in" style={delay(Math.min(body.length, 8) + 2, 250, 110)}><Btn onClick={next}>{cta}</Btn></div>
+        </div>
+      </div>
+    </section>
   )
 }
 
-/* response slides: 'chat' (message thread, see extras.js) or 'photo' (photo hero, or the long photo page with ph) */
-function Slide({ s, next, answers }) {
+/* response slides: 'chat' (message thread), 'steps' (the long Q3 slide) or 'photo' (photo hero), see extras.js */
+function Slide({ s, next, answers, backRef, cta }) {
   const e = ex(s)
   if (e.layout === 'chat') {
     const prev = SCREENS.find((x) => x.id === e.echo)
-    const picked = prev && prev.options?.find((o) => o.key === answers[e.echo])
-    return <Chat s={s} echo={picked?.text} bold={e.bold} next={next} />
+    // the answer they picked; when the slide is opened straight from the screens list, the answer that leads here
+    const picked = prev && (prev.options?.find((o) => o.key === answers[e.echo])
+      || prev.options?.find((o) => nextId(e.echo, { [e.echo]: o.key }) === s.id))
+    return <AnswerReply s={s} echo={picked?.text} echoHl={e.echoHl?.[picked?.key]} bold={e.bold} next={next} cta={cta} />
   }
-  return e.ph ? <PhotoStory s={s} ph={e.ph} next={next} /> : <PhotoSlide s={s} e={e} next={next} />
+  if (e.layout === 'steps') {
+    return <StackScroll s={s} steps={e.steps} next={next} cta={cta} />
+  }
+  return <PhotoSlide s={s} e={e} next={next} cta={cta} />
+}
+
+/* ============================================================== screens panel (jump to any screen) */
+
+function ScreenList({ idx, go, onClose }) {
+  let last = null
+  return (
+    <div className="qz-panel" role="dialog" aria-label="All quiz screens">
+      <div className="qz-panel__head">
+        <strong>All screens ({FLOW.length})</strong>
+        <button type="button" className="qz-panel__x" onClick={onClose} aria-label="Close">×</button>
+      </div>
+      <ol className="qz-panel__list">
+        {FLOW.map((s, i) => {
+          const head = s.group !== last ? GROUPS[s.group] : null
+          last = s.group
+          return (
+            <Fragment key={s.id}>
+              {head && <li className="qz-panel__group">{head}</li>}
+              <li>
+                <button type="button" className={`qz-panel__item ${i === idx ? 'is-on' : ''}`} onClick={() => go(i)}>
+                  <span className={`qz-panel__dot qz-panel__dot--${s.type}`} />{s.label}
+                </button>
+              </li>
+            </Fragment>
+          )
+        })}
+      </ol>
+    </div>
+  )
 }
 
 /* ============================================================== app */
@@ -433,30 +525,42 @@ function Slide({ s, next, answers }) {
 export default function Quiz() {
   const [idx, setIdx] = useState(() => Math.max(0, FLOW.findIndex((s) => s.id === window.location.hash.slice(1))))
   const [answers, setAnswers] = useState({})
+  const [panel, setPanel] = useState(false)
   const timer = useRef(null)
+  const trail = useRef([]) // screens visited, so Back retraces the route taken
+  const backRef = useRef(null) // a screen with its own steps (Q3 slide) steps back through them first
   const s = FLOW[idx]
 
-  const go = (i) => {
+  const go = (i, back) => {
     clearTimeout(timer.current)
+    if (!back) trail.current.push(idx)
+    setPanel(false)
     const n = Math.max(0, Math.min(FLOW.length - 1, i))
     setIdx(n)
     window.history.replaceState(null, '', `#${FLOW[n].id}`)
     window.scrollTo({ top: 0, behavior: 'auto' })
   }
-  const next = () => go(idx + 1)
+  const next = () => go(nextIdx(idx, answers))
+  const goBack = () => {
+    if (backRef.current) return backRef.current()
+    go(trail.current.length ? trail.current.pop() : idx - 1, true)
+  }
   const pick = (key) => {
     if (s.multi) {
       const cur = answers[s.id] || []
       setAnswers({ ...answers, [s.id]: cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key] })
       return
     }
-    setAnswers({ ...answers, [s.id]: key })
+    const now = { ...answers, [s.id]: key }
+    setAnswers(now)
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => go(idx + 1), 420)
+    timer.current = setTimeout(() => go(nextIdx(idx, now)), 420)
   }
   useEffect(() => () => clearTimeout(timer.current), [])
 
-  const progress = Math.round((idx / (FLOW.length - 1)) * 100)
+  const route = routeOf(answers)
+  const step = route.indexOf(idx)
+  const progress = Math.round((step >= 0 ? step / (route.length - 1) : idx / (FLOW.length - 1)) * 100)
   const props = { s, next, track: progress }
 
   return (
@@ -464,8 +568,10 @@ export default function Quiz() {
       <header className="v2-top">
         <div className="v2-top__inner">
           <a href="/" className="v2-top__logo" aria-label="Big Logo Deals home"><img src="/images/a1z4-logo.png" alt="A1Z4 Big Logo Deals" /></a>
+          <div className="v2-top__mid">
+          </div>
           {idx > 0
-            ? <button type="button" className="v2-back" onClick={() => go(idx - 1)}><Arrow left /><span>Back</span></button>
+            ? <button type="button" className="v2-back" onClick={goBack}><Arrow left /><span>Back</span></button>
             : <span />}
         </div>
         <div className="v2-bar"><span style={{ width: `${progress}%` }} /></div>
@@ -475,10 +581,22 @@ export default function Quiz() {
         {s.type === 'intro' && <Intro {...props} />}
         {s.type === 'question' && <Question {...props} value={answers[s.id]} onPick={pick} />}
         {s.type === 'open' && <Open {...props} value={answers[s.id]} onText={(v) => setAnswers({ ...answers, [s.id]: v })} />}
-        {s.type === 'slide' && <Slide {...props} answers={answers} />}
+        {s.type === 'slide' && <Slide {...props} answers={answers} backRef={backRef} cta={ctaLabel(idx, answers)} />}
         {s.type === 'calcIntro' && <CalcIntro {...props} />}
         {s.type === 'capture' && <Capture {...props} />}
       </main>
+
+      {/* the Screens list is a review tool: shown when running locally (npm run dev), left out of the live build */}
+      {import.meta.env.DEV && <>
+      <button type="button" className="qz-fab" onClick={() => setPanel(!panel)} aria-expanded={panel}>
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 4.5h12M3 9h12M3 13.5h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+        Screens <span className="qz-fab__n">{idx + 1}/{FLOW.length}</span>
+      </button>
+      {panel && <>
+        <div className="qz-scrim" onClick={() => setPanel(false)} />
+        <ScreenList idx={idx} go={go} onClose={() => setPanel(false)} />
+      </>}
+      </>}
     </div>
   )
 }
