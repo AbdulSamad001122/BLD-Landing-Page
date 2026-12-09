@@ -70,9 +70,8 @@ export const testimonials = [
         90K in monthly recurring revenue</strong> and we are officially a million dollar company.
       </>
     ),
-    name: 'Jake Jorgovan',
-    company: 'Content Allies',
-    photo: '/images/jake-jorgovan.webp',
+    // anonymized at the client's request: first name only, no company, a user icon instead of the photo
+    name: 'Jake',
   },
 ]
 

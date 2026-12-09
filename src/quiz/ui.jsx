@@ -11,9 +11,9 @@ export function rich(text) {
   )
 }
 
-export function Arrow({ left }) {
+export function Arrow({ left, down }) {
   return (
-    <svg className="btn__arrow" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" style={left ? { transform: 'scaleX(-1)' } : undefined}>
+    <svg className="btn__arrow" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" style={left ? { transform: 'scaleX(-1)' } : down ? { transform: 'rotate(90deg)' } : undefined}>
       <path d="M4 10h11M11 5l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
@@ -24,10 +24,10 @@ export const Tick = () => (
   </svg>
 )
 
-export function Btn({ onClick, children = 'Continue', disabled, type = 'button', wide }) {
+export function Btn({ onClick, children = 'Continue', disabled, type = 'button', wide, down }) {
   return (
     <button type={type} className={`btn btn--md v2-btn ${wide ? 'v2-btn--wide' : ''}`} onClick={onClick} disabled={disabled}>
-      <span>{children}</span><Arrow />
+      <span>{children}</span><Arrow down={down} />
     </button>
   )
 }
