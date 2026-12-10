@@ -295,7 +295,12 @@ function CalcIntro({ s, next }) {
   )
 }
 
-function Capture({ s }) {
+/* the result page (/result) reads the quiz answers from this tab's session storage: nothing goes in the URL */
+function toResult(answers) {
+  try { sessionStorage.setItem('bld-quiz-answers', JSON.stringify(answers)) } catch { /* storage blocked: the page falls back to its default */ }
+  window.location.href = '/result'
+}
+function Capture({ s, answers }) {
   return (
     <Split
       tone="capture"
@@ -311,7 +316,7 @@ function Capture({ s }) {
           {s.list.map((t, i) => <li key={t} className="v2-in" style={delay(3 + i)}><span><Tick /></span>{t}</li>)}
         </ul>
       </>}
-      right={<form className="v2-form v2-in" style={delay(3)} onSubmit={(e) => { e.preventDefault() /* the result page comes later */ }}>
+      right={<form className="v2-form v2-in" style={delay(3)} onSubmit={(e) => { e.preventDefault(); toResult(answers) }}>
         <p className="v2-form__ask">{s.ask}</p>
         {s.fields.map((f) => (
           <label key={f.name} className="v2-field">
@@ -583,7 +588,7 @@ export default function Quiz() {
         {s.type === 'open' && <Open {...props} value={answers[s.id]} onText={(v) => setAnswers({ ...answers, [s.id]: v })} />}
         {s.type === 'slide' && <Slide {...props} answers={answers} backRef={backRef} cta={ctaLabel(idx, answers)} />}
         {s.type === 'calcIntro' && <CalcIntro {...props} />}
-        {s.type === 'capture' && <Capture {...props} />}
+        {s.type === 'capture' && <Capture {...props} answers={answers} />}
       </main>
 
       {/* the Screens list is a review tool: shown when running locally (npm run dev), left out of the live build */}
