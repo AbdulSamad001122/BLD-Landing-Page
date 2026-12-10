@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { QUIZ_URL } from '../copy.jsx'
+import { QUIZ_URL } from './copy.jsx'
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' &&

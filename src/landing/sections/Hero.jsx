@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { CtaButton } from '../components/primitives.jsx'
-import Blinds from '../components/Blinds.jsx'
+import { CtaButton } from '../primitives.jsx'
+import Blinds from '../../shared/Blinds.jsx'
 import { hero } from '../copy.jsx'
 
 /*

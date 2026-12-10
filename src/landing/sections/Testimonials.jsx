@@ -1,5 +1,5 @@
 import { testimonials } from '../copy.jsx'
-import { useInView } from '../components/primitives.jsx'
+import { useInView } from '../primitives.jsx'
 
 /*
  * Testimonials: sharp-cornered numbered cards (site theme, no blinds).

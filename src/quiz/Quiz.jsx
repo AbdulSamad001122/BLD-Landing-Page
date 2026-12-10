@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { SCREENS, GROUPS, LOGO_LABEL, LOGO_NAMES } from './quizData.js'
 import { EXTRAS } from './extras.js'
-import Blinds from '../components/Blinds.jsx'
+import Blinds from '../shared/Blinds.jsx'
 import { delay, rich, Arrow, Tick, Btn } from './ui.jsx'
 
 /* the landing hero's background strips, tuned for the question panel: the top stays dark behind
@@ -42,7 +42,7 @@ const HERO_BLINDS = [
  * Copy comes from quizData.js. Branching follows the doc's screen labels (see nextId).
  */
 
-const LEDGE = '/images/ledge.webp'
+const LEDGE = '/images/shared/ledge.webp'
 const LOGO_FILES = {
   Nasdaq: ['nasdaq.svg', 1], Meta: ['meta.svg', 1], 'Siemens Energy': ['siemens-energy.svg', 1.15],
   Autodesk: ['autodesk.svg', 0.8], Snowflake: ['snowflake.svg', 1], 'General Dynamics': ['general-dynamics.svg', 0.62],
@@ -207,7 +207,7 @@ function Intro({ s, next }) {
         <div className="v2-intro2">
           {/* the landing page's cut-out of Ledge, fading away at the bottom into the logo line */}
           <figure className="v2-intro2__photo v2-in" style={delay(1)}>
-            <img src="/images/hero-ledge.webp" alt="David “Ledge” Ledgerwood" width="900" height="1076" />
+            <img src="/images/shared/hero-ledge.webp" alt="David “Ledge” Ledgerwood" width="900" height="1076" />
           </figure>
           <LogoReel />
         </div>
@@ -572,7 +572,7 @@ export default function Quiz() {
     <div className={`v2 v2--${s.type} v2--g-${s.group}`}>
       <header className="v2-top">
         <div className="v2-top__inner">
-          <a href="/" className="v2-top__logo" aria-label="Big Logo Deals home"><img src="/images/a1z4-logo.png" alt="A1Z4 Big Logo Deals" /></a>
+          <a href="/" className="v2-top__logo" aria-label="Big Logo Deals home"><img src="/images/shared/a1z4-logo.png" alt="A1Z4 Big Logo Deals" /></a>
           <div className="v2-top__mid">
           </div>
           {idx > 0

@@ -1,4 +1,4 @@
-import { CtaButton, Reveal, useCountUp, useInView } from '../components/primitives.jsx'
+import { CtaButton, Reveal, useCountUp, useInView } from '../primitives.jsx'
 import { story } from '../copy.jsx'
 
 /*

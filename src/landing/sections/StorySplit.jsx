@@ -1,10 +1,18 @@
 import { useEffect, useRef } from 'react'
-import { Reveal } from '../components/primitives.jsx'
+import { Reveal } from '../primitives.jsx'
 import { story } from '../copy.jsx'
-import { MarkedHeadline } from './PainChart.jsx'
+
+/** Headline with the dollar figures ("$1.2M", "$4.8M") wrapped in a red highlight that sweeps in on scroll. */
+function MarkedHeadline() {
+  const parts = story.headline.split(/(\$\d+(?:\.\d+)?M)/)
+  let n = 0
+  return parts.map((part, i) =>
+    /^\$\d/.test(part) ? <span key={i} className="st-mark" style={{ '--m': n++ }}>{part}</span> : part
+  )
+}
 
 /*
- * Version B, "split": headline on the left and a horizontal bar chart on the right, then the story below in
+ * The story opening: headline on the left and a horizontal bar chart on the right, then the story below in
  * three compact thought cards, then the rest of the letter as a pinned "story reel"
  * (one sentence in focus at a time, in the middle of the screen). Plain: no numbers, no red rules, one weight.
  * Copy unchanged.
@@ -37,10 +45,10 @@ const STEP_VH = 42 // scroll distance per sentence
  * Wide screens: in the empty space left and right of the centred text. Narrower screens: small, above the text.
  */
 const REEL_PHOTOS = [
-  { src: '/images/story-ledge-desk.webp', alt: 'Ledge’s desk: the setup he runs Big Logo Deals from', side: 'left', at: [0, 1] },
-  { src: '/images/story-ledge.webp', alt: 'David “Ledge” Ledgerwood at work on his laptop', side: 'right', at: [2, 3] },
-  { src: '/images/story-meta.webp', alt: 'Meta sign at a trade show', side: 'left', at: [4, 5] },
-  { src: '/images/story-hubspot.webp', alt: 'HubSpot office lobby', side: 'right', at: [6, 7] },
+  { src: '/images/landing/story-ledge-desk.webp', alt: 'Ledge’s desk: the setup he runs Big Logo Deals from', side: 'left', at: [0, 1] },
+  { src: '/images/landing/story-ledge.webp', alt: 'David “Ledge” Ledgerwood at work on his laptop', side: 'right', at: [2, 3] },
+  { src: '/images/landing/story-meta.webp', alt: 'Meta sign at a trade show', side: 'left', at: [4, 5] },
+  { src: '/images/landing/story-hubspot.webp', alt: 'HubSpot office lobby', side: 'right', at: [6, 7] },
 ]
 
 function StoryReel() {

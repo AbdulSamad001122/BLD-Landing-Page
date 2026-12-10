@@ -1,4 +1,4 @@
-import { CtaButton, Reveal } from '../components/primitives.jsx'
+import { CtaButton, Reveal } from '../primitives.jsx'
 import { quizShows } from '../copy.jsx'
 
 /*

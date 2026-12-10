@@ -1,4 +1,4 @@
-import { Reveal } from '../components/primitives.jsx'
+import { Reveal } from '../primitives.jsx'
 import { bio } from '../copy.jsx'
 
 /*

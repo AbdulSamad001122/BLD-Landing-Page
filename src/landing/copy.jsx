@@ -27,7 +27,7 @@ export const hero = {
   ],
   cta: 'START THE $100K CONTRACT QUIZ',
   // Right-hand hero image: transparent cut-out, already flipped to face the copy.
-  photo: '/images/hero-ledge.webp',
+  photo: '/images/shared/hero-ledge.webp',
   photoAlt: 'David “Ledge” Ledgerwood',
   under: (
     <>
@@ -59,7 +59,7 @@ export const testimonials = [
     ),
     name: 'Derek Gerber',
     company: 'Explainify',
-    photo: '/images/derek-gerber.webp',
+    photo: '/images/shared/derek-gerber.webp',
   },
   {
     headline: 'They added a zero to our business.',
@@ -160,7 +160,7 @@ export const method = {
 }
 
 export const bio = {
-  photo: '/images/ledge.webp',
+  photo: '/images/shared/ledge.webp',
   intro: "I'm David Ledgerwood, but my friends and colleagues call me Ledge — and you should too.",
   body: [
     "I'm a 13-time startup founder and Managing Partner at Add1Zero, a growth consultancy that helps B2B services firms scale from $500k to $5M in revenue.",

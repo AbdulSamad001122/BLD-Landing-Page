@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import Blinds from '../components/Blinds.jsx'
+import Blinds from '../shared/Blinds.jsx'
 import { delay, rich, Arrow, Tick } from '../quiz/ui.jsx'
 import { RESULT as R, clientsPerContract } from './resultData.js'
 import { GrainShop, GrainTower, GrainTag, GrainScope, GrainTeam, GrainTarget, GrainTalk, GrainTrophy } from './icons-grain.jsx'
 import { IcPlay } from './icons.jsx'
-import { logos } from '../copy.jsx'
+import { logos } from '../landing/copy.jsx'
 
 /*
  * Result page: the first (and only) result page from the doc, served at /result after the quiz.

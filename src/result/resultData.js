@@ -114,7 +114,7 @@ export const RESULT = {
         name: 'Enzo Garza, Founder, Accounting Prose',
       },
       {
-        photo: '/images/derek-gerber.webp',
+        photo: '/images/shared/derek-gerber.webp',
         quote: 'We were hovering under the 1 million range for a few years. [Ledge] helped us break through that barrier. Last year, we hit the 3 million mark.',
         pull: 'Last year, we hit the 3 million mark.',
         name: 'Derek Gerber, Explainify',
