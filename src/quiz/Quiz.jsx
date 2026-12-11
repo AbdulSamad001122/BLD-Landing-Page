@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { SCREENS, GROUPS, LOGO_LABEL, LOGO_NAMES } from './quizData.js'
 import { EXTRAS } from './extras.js'
-import Blinds from '../components/Blinds.jsx'
+import Blinds from '../shared/Blinds.jsx'
 import { delay, rich, Arrow, Tick, Btn } from './ui.jsx'
 
 /* the landing hero's background strips, tuned for the question panel: the top stays dark behind
@@ -42,7 +42,7 @@ const HERO_BLINDS = [
  * Copy comes from quizData.js. Branching follows the doc's screen labels (see nextId).
  */
 
-const LEDGE = '/images/ledge.webp'
+const LEDGE = '/images/shared/ledge.webp'
 const LOGO_FILES = {
   Nasdaq: ['nasdaq.svg', 1], Meta: ['meta.svg', 1], 'Siemens Energy': ['siemens-energy.svg', 1.15],
   Autodesk: ['autodesk.svg', 0.8], Snowflake: ['snowflake.svg', 1], 'General Dynamics': ['general-dynamics.svg', 0.62],
@@ -207,7 +207,7 @@ function Intro({ s, next }) {
         <div className="v2-intro2">
           {/* the landing page's cut-out of Ledge, fading away at the bottom into the logo line */}
           <figure className="v2-intro2__photo v2-in" style={delay(1)}>
-            <img src="/images/hero-ledge.webp" alt="David “Ledge” Ledgerwood" width="900" height="1076" />
+            <img src="/images/shared/hero-ledge.webp" alt="David “Ledge” Ledgerwood" width="900" height="1076" />
           </figure>
           <LogoReel />
         </div>
@@ -295,7 +295,12 @@ function CalcIntro({ s, next }) {
   )
 }
 
-function Capture({ s }) {
+/* the result page (/result) reads the quiz answers from this tab's session storage: nothing goes in the URL */
+function toResult(answers) {
+  try { sessionStorage.setItem('bld-quiz-answers', JSON.stringify(answers)) } catch { /* storage blocked: the page falls back to its default */ }
+  window.location.href = '/result'
+}
+function Capture({ s, answers }) {
   return (
     <Split
       tone="capture"
@@ -311,7 +316,7 @@ function Capture({ s }) {
           {s.list.map((t, i) => <li key={t} className="v2-in" style={delay(3 + i)}><span><Tick /></span>{t}</li>)}
         </ul>
       </>}
-      right={<form className="v2-form v2-in" style={delay(3)} onSubmit={(e) => { e.preventDefault() /* the result page comes later */ }}>
+      right={<form className="v2-form v2-in" style={delay(3)} onSubmit={(e) => { e.preventDefault(); toResult(answers) }}>
         <p className="v2-form__ask">{s.ask}</p>
         {s.fields.map((f) => (
           <label key={f.name} className="v2-field">
@@ -567,7 +572,7 @@ export default function Quiz() {
     <div className={`v2 v2--${s.type} v2--g-${s.group}`}>
       <header className="v2-top">
         <div className="v2-top__inner">
-          <a href="/" className="v2-top__logo" aria-label="Big Logo Deals home"><img src="/images/a1z4-logo.png" alt="A1Z4 Big Logo Deals" /></a>
+          <a href="/" className="v2-top__logo" aria-label="Big Logo Deals home"><img src="/images/shared/a1z4-logo.png" alt="A1Z4 Big Logo Deals" /></a>
           <div className="v2-top__mid">
           </div>
           {idx > 0
@@ -583,7 +588,7 @@ export default function Quiz() {
         {s.type === 'open' && <Open {...props} value={answers[s.id]} onText={(v) => setAnswers({ ...answers, [s.id]: v })} />}
         {s.type === 'slide' && <Slide {...props} answers={answers} backRef={backRef} cta={ctaLabel(idx, answers)} />}
         {s.type === 'calcIntro' && <CalcIntro {...props} />}
-        {s.type === 'capture' && <Capture {...props} />}
+        {s.type === 'capture' && <Capture {...props} answers={answers} />}
       </main>
 
       {/* the Screens list is a review tool: shown when running locally (npm run dev), left out of the live build */}

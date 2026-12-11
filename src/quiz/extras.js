@@ -26,7 +26,7 @@ export const EXTRAS = {
     { lead: 1, head: 2, text: [3] },
     { head: 4, text: [5] },
     { text: [6], punch: 7 },
-    { ledge: '/images/hero-ledge.webp', text: [8, 9], closer: true },
+    { ledge: '/images/shared/hero-ledge.webp', text: [8, 9], closer: true },
   ] },
   a4: { num: 4, hl: ['$100k contracts'] },
   'a4-a': { layout: 'photo', hl: ['real time and money'] },
