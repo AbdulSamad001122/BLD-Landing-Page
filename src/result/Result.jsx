@@ -14,7 +14,6 @@ import { logos } from '../landing/copy.jsx'
  * Workshop / call links are placeholders until the real URLs are known.
  */
 const WORKSHOP_URL = '#workshop'
-const CALL_URL = '#call'
 
 /* the landing hero's strips across the full width of the result hero, glow rising from the bottom */
 /* the landing page's client-logo marquee, turned vertical: two columns gliding in opposite directions.
@@ -113,7 +112,11 @@ function HeroSection({ hero, x }) {
           <p className="rs-hero__based v2-in" style={delay(2)}>{hero.based}</p>
           <p className="rs-eq v2-in" style={delay(3)}><span>{hero.eq[0]}</span> <b>{x}</b> <span>{hero.eq[1]}</span></p>
         </div>
-        <div className="v2-in" style={delay(2)}><RingDial x={x} /></div>
+        <div className="rs-hero__dial v2-in" style={delay(2)}><RingDial x={x} /></div>
+        {/* Ledge, the same cut-out photo as the landing hero, standing on the bottom edge */}
+        <div className="rs-hero__photo v2-in" style={delay(3)}>
+          <img src="/images/shared/hero-ledge.webp" alt="David “Ledge” Ledgerwood" width="900" height="1076" fetchpriority="high" />
+        </div>
       </div>
     </section>
   )
@@ -153,6 +156,63 @@ function RingDial({ x }) {
         <circle className="rs-dial__disc" cx="120" cy="120" r="70" fill="url(#rs-dial-disc)" />
       </svg>
       <b className="rs-ring__num rs-dial__num">{x}</b>
+    </div>
+  )
+}
+
+/* ---------- booking: a demo calendar in the Calendly layout (pick a day, then a time) ----------
+   Placeholder until the client sends the Calendly link: nothing is booked or sent anywhere.
+   With the link, this whole block is swapped for Calendly's inline embed. */
+const DEMO_TIMES = ['9:00am', '10:30am', '1:00pm', '2:30pm', '4:00pm']
+const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+function DemoCalendar({ title }) {
+  const today = new Date(); today.setHours(0, 0, 0, 0)
+  const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1))
+  const [day, setDay] = useState(null)
+  const [time, setTime] = useState(null)
+  const first = month.getDay(), days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
+  const open = (d) => { const w = d.getDay(); return d > today && w !== 0 && w !== 6 }
+  const isFirstMonth = month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth()
+  const shift = (n) => { setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1)); setDay(null); setTime(null) }
+  const label = month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+  return (
+    <div className="rs-cal">
+      <p className="rs-cal__demo"><span>Demo</span> Calendly link needed to make this calendar live</p>
+      <div className="rs-cal__card">
+        <div className="rs-cal__host">
+          <img src="/images/shared/ledge.webp" alt="" width="44" height="44" />
+          <div><span>David “Ledge” Ledgerwood</span><b>{title}</b></div>
+        </div>
+        <div className="rs-cal__body">
+          <div className="rs-cal__month">
+            <div className="rs-cal__nav">
+              <button type="button" onClick={() => shift(-1)} disabled={isFirstMonth} aria-label="Previous month">‹</button>
+              <span>{label}</span>
+              <button type="button" onClick={() => shift(1)} aria-label="Next month">›</button>
+            </div>
+            <div className="rs-cal__grid">
+              {WEEKDAYS.map((w, i) => <i key={i}>{w}</i>)}
+              {Array.from({ length: first }, (_, i) => <span key={`e${i}`} />)}
+              {Array.from({ length: days }, (_, i) => {
+                const d = new Date(month.getFullYear(), month.getMonth(), i + 1)
+                const on = day && d.getTime() === day.getTime()
+                return open(d)
+                  ? <button key={i} type="button" className={on ? 'is-on' : ''} onClick={() => { setDay(d); setTime(null) }}>{i + 1}</button>
+                  : <span key={i} className="is-off">{i + 1}</span>
+              })}
+            </div>
+          </div>
+          {day && (
+            <div className="rs-cal__times">
+              <p>{day.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</p>
+              {DEMO_TIMES.map((t) => (
+                <button key={t} type="button" className={t === time ? 'is-on' : ''} onClick={() => setTime(t)}>{t}</button>
+              ))}
+              {time && <p className="rs-cal__note">Demo only: booking goes live once the Calendly link is added.</p>}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
@@ -560,8 +620,11 @@ export default function Result({ answers }) {
             <LinkBtn href={WORKSHOP_URL} blue>{invite.cta}</LinkBtn>
           </Reveal>
           <Reveal className="rs-call" id="call">
-            <p className="v2-ps__h">{invite.callAsk}</p>
-            <LinkBtn href={CALL_URL}>{invite.callCta}</LinkBtn>
+            <div className="rs-call__copy">
+              <p className="v2-ps__h">{invite.callAsk}</p>
+              <p className="rs-call__sub">{invite.callCta}</p>
+            </div>
+            <DemoCalendar title={invite.callCta} />
           </Reveal>
         </div>
       </section>
