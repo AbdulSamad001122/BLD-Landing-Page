@@ -4,8 +4,8 @@ import { useInView } from '../primitives.jsx'
 /*
  * Testimonials: sharp-cornered numbered cards (site theme, no blinds).
  * Each card: headline · full quote · bottom strip with name/company + square greyscale photo · gradient bar
- * in the hero-blinds colours. Quotes, names and companies are the doc's words, unchanged
- * (incl. Jake's unclosed opening quote mark). Jake's card is anonymized: first name only, user icon, no company.
+ * in the hero-blinds colours. Quotes, names, companies and dashes are the doc's, unchanged; a quote with two
+ * paragraphs in the doc keeps both. A testimonial with no photo (the anonymous CEO) shows a user icon.
  */
 export default function Testimonials() {
   const [ref, inView] = useInView({ threshold: 0.2 })
@@ -16,11 +16,11 @@ export default function Testimonials() {
           <figure key={t.name} className="tcard2" style={{ '--i': i }}>
             <div className="tcard2__main">
               <h3 className="tcard2__headline">{t.headline}</h3>
-              <blockquote className="tcard2__quote">{t.quote}</blockquote>
+              <blockquote className="tcard2__quote">{t.quote.map((para) => <p key={para}>{para}</p>)}</blockquote>
             </div>
             <figcaption className="tcard2__foot">
               <span className="tcard2__who">
-                <span className="tcard2__name">— {t.name}{t.company ? ',' : ''}</span>
+                <span className="tcard2__name">{t.dash} {t.name}{t.company ? ',' : ''}</span>
                 {t.company && <>{' '}<span className="tcard2__company">{t.company}</span></>}
               </span>
               {t.photo

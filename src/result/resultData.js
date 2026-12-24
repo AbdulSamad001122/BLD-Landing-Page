@@ -92,9 +92,9 @@ export const RESULT = {
     from: '$20K', to: '$90K', // figures from the story, shown beside it
     milestones: ['$20K', '$90K', '$1M', '$2M'], // the story's figures, in order: monthly before, monthly after, year one, year three
     body: [
-      'This agency came to me with a solid $20K-per-month business.',
+      'Momentum Content* came to me with a solid $20K-per-month business.', // * = the pseudonym footnote (proof.note)
       'But the founder was frustrated. The agency had been hovering at the same plateau, and he knew the quality of their work should have been producing much greater growth.',
-      'After implementing the Big Logo Deals playbook, the agency grew to $90K in monthly recurring revenue.',
+      'After implementing the Big Logo Deals playbook, Momentum Content grew to $90K in monthly recurring revenue.',
       'They officially became a million-dollar company within 12 months… and by year three reached $2M.',
       'Not by building a massive team. Their 10-person team was able to make the necessary operational adjustments and deliver.',
       'Not by pouring money into more marketing. This was a largely bootstrapped operation, utilizing marketing strategies that don’t have to drain you.',
@@ -126,6 +126,8 @@ export const RESULT = {
         name: 'Rusty Goodsell, New Orchard Founder',
       },
     ],
+    // footnote for the case study's asterisk, placed where the doc has it: after these testimonials
+    note: '*Momentum Content is a pseudonym for an actual agency we worked with',
   },
 
   rates: {

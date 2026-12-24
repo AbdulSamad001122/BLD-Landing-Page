@@ -9,7 +9,7 @@
 }
 .tsec__inner { position: relative; max-width: 1440px; padding: 0 56px; } /* same edges as the hero */
 
-.tcards { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: stretch; }
+.tcards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; align-items: stretch; }
 
 .tcard2 {
   --card: #13212e;   /* card surface: a lifted Deep Space Blue */
@@ -22,11 +22,11 @@
   transition-delay: calc(var(--i) * 160ms);
 }
 .tsec.is-in .tcard2 { opacity: 1; transform: none; }
-/* staggered: first card sits higher, second lower (equal heights kept: each gives up the same 56px) */
-.tcard2:nth-child(odd)  { margin-bottom: 56px; }
-.tcard2:nth-child(even) { margin-top: 56px; }
+/* staggered: the middle card sits lower (equal heights kept: each card gives up the same 56px) */
+.tcard2 { margin-bottom: 56px; }
+.tcard2:nth-child(3n+2) { margin: 56px 0 0; }
 
-.tcard2__main { flex: 1; padding: 38px 40px 42px; }
+.tcard2__main { flex: 1; padding: 36px 34px 40px; }
 .tcard2__headline { /* attention-grabbing line, hero-style */
   margin: 0 0 18px; font-family: var(--font-head); font-weight: 600; color: var(--white);
   font-size: clamp(24px, 2.2vw, 31px); line-height: 1.1; letter-spacing: -.02em; text-wrap: balance;
@@ -35,14 +35,15 @@
   margin: 0; font-size: clamp(16px, 1.25vw, 18px); line-height: 1.55; font-weight: 400;
   color: var(--gray); text-wrap: pretty;
 }
-.tcard2__quote strong { font-weight: 600; color: #a9cbe0; } /* Jake's revenue line, in the blinds' pale blue */
+.tcard2__quote p { margin: 0 0 .85em; }
+.tcard2__quote p:last-child { margin-bottom: 0; }
 
 /* bottom strip: name/company | square photo, split by thin gaps */
 .tcard2__foot {
   display: grid; grid-template-columns: minmax(0, 1fr) 120px; align-items: stretch;
   border-top: 2px solid var(--gap);
 }
-.tcard2__who { align-self: center; padding: 20px 20px 20px 40px; font-size: 16px; line-height: 1.45; color: var(--white); }
+.tcard2__who { align-self: center; padding: 20px 20px 20px 34px; font-size: 16px; line-height: 1.45; color: var(--white); }
 .tcard2__name { font-weight: 600; }
 .tcard2__company { display: block; color: var(--gray); font-weight: 400; }
 .tcard2__photo {
@@ -58,6 +59,12 @@
 .tcard2__bar--deep { background: linear-gradient(90deg, #0d5683, #4a8fbb 60%, #a9cbe0); }
 .tcard2__bar--light { background: linear-gradient(90deg, #4a8fbb, #a9cbe0 70%, #d6e6f0); }
 
+/* tablet: two columns, the third card spans both; no stagger */
+@media (max-width: 1180px) {
+  .tcards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+  .tcard2, .tcard2:nth-child(3n+2) { margin: 0; }
+  .tcard2:nth-child(3) { grid-column: 1 / -1; }
+}
 @media (max-width: 1024px) {
   .tsec__inner { padding: 0 32px; }
   .tcards { gap: 24px; }
@@ -69,7 +76,7 @@
 @media (max-width: 860px) {
   .tsec { padding: 80px 0 88px; }
   .tcards { grid-template-columns: 1fr; gap: 28px; }
-  .tcard2:nth-child(odd), .tcard2:nth-child(even) { margin: 0; } /* stacked: no stagger */
+  .tcard2:nth-child(3) { grid-column: auto; } /* stacked: one column */
 }
 @media (max-width: 640px) {
   .tsec__inner { padding: 0 16px; }

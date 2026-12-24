@@ -692,6 +692,7 @@ export default function Result({ answers }) {
               </Reveal>
             ))}
           </div>
+          {proof.note && <p className="rs-proof__note">{proof.note}</p>}
         </div>
       </section>
 

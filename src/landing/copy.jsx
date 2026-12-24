@@ -2,8 +2,7 @@
  * All landing page copy, verbatim from the BLD quiz asset doc (Opt-In tab).
  * Bold / italic follows the doc's formatting.
  * Checked character-for-character against the LIVE doc (straight vs curly quotes follow the doc, which mixes both).
- * Flagged for Yemi (kept as written): "Ad1Zero" in Jake's quote, "100’s of hours" in Attract,
- * and Jake's quote opens with " but never closes.
+ * Flagged for Yemi (kept as written): "100’s of hours" in Attract.
  */
 
 // Where every quiz button points: the quiz page, served at /quiz (clean URL; see vercel.json + vite.config.js).
@@ -46,32 +45,43 @@ export const logos = {
   more: 'and more',
 }
 
-// headline = attention-grabbing line at the top of each card. Not in the doc: lifted from the
-// person's own words in the quote below, so it adds no new claim. Edit freely.
+/*
+ * Testimonials: the three in the [FINAL] doc's Opt-In tab (Jill's "Changed testimonials", 2026-12-22), in its order.
+ * quote = the doc's paragraphs, word for word. dash = the dash the doc uses before the name (— or –).
+ * headline = the line at the top of each card:
+ *   Derek: lifted from his own words in the quote (no headline in the doc).
+ *   Isaac and the CEO: the headlines the same doc gives these two quotes on its Workshop Watch Page.
+ */
 export const testimonials = [
   {
     headline: 'We hit the 3 million mark.',
-    quote: (
-      <>
-        We were hovering under the 1 million range for a few years. [Ledge] helped us break through that
-        barrier. Last year, we hit the 3 million mark.
-      </>
-    ),
+    quote: [
+      'We were hovering under the 1 million range for a few years. [Ledge] helped us break through that barrier. Last year, we hit the 3 million mark.',
+    ],
+    dash: '—',
     name: 'Derek Gerber',
     company: 'Explainify',
     photo: '/images/shared/derek-gerber.webp',
   },
   {
-    headline: 'They added a zero to our business.',
-    quote: (
-      <>
-        "Ledge and Ad1Zero did exactly what they said they would, and they added a zero to our business.
-        When I started working with Ledge, <strong>our revenue was around 20K per month. Today we have over
-        90K in monthly recurring revenue</strong> and we are officially a million dollar company.
-      </>
-    ),
-    // anonymized at the client's request: first name only, no company, a user icon instead of the photo
-    name: 'Jake',
+    headline: 'Ledge is the go-to if you want to get the deal done',
+    quote: [
+      "Getting in front of the right clients and then understanding what to do every step of the way afterward is Ledge's specialty. From attracting big logos to contracting to delivery, Ledge is the go-to for the whole enterprise cycle if you want to get the deal done.",
+    ],
+    dash: '–',
+    name: 'Isaac Marsh',
+    company: 'Lead Cookie',
+    photo: '/images/landing/isaac-marsh.webp',
+  },
+  {
+    headline: 'We’re officially a million-dollar company',
+    quote: [
+      '"Add1Zero did exactly what they said they would and they added a zero to our business.”',
+      'When I started working with Add1Zero, our revenue was around 20K per month. Today we have over 90K in monthly recurring revenue and we are officially a million dollar company.',
+    ],
+    dash: '–',
+    // anonymous in the doc: a role instead of a name, and no photo (a user icon in its place)
+    name: 'CEO of B2B Content Agency',
   },
 ]
 

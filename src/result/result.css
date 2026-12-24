@@ -1132,3 +1132,6 @@
   .rs .rs-logo-block, .rs .rs-logo-block svg { width: 74px; }
   .rs .rs-logo-block svg { height: 74px; }
 }
+
+/* footnote for the case study's asterisk (Momentum Content is a pseudonym) */
+.rs-proof__note { margin: 40px auto 0; max-width: 46em; text-align: center; font-size: 14px; line-height: 1.5; color: #5b6b78; }
