@@ -21,8 +21,11 @@ const API = 'https://api.kajabi.com'
 const FORM_ID = process.env.KAJABI_FORM_ID || '2149822428'
 const WANT_FIELDS = ['Current Clients Count', 'Monthly Fee Per Client', 'Proposals Per Win', 'Clients Replaced', 'Extra Clients',
   'Annual Roster', 'Proposals Avoided', 'Price Line', 'Near Miss Story', 'Focus Area', 'Workshop Loop',
-  process.env.KAJABI_FIELD_RESULT_CODE || 'Result Code', ...(process.env.KAJABI_FIELD_RESULT_URL ? [process.env.KAJABI_FIELD_RESULT_URL] : [])]
-const SEGMENT_ENV = ['KAJABI_TAG_SEGMENT_A', 'KAJABI_TAG_SEGMENT_B', 'KAJABI_TAG_SEGMENT_C']
+  process.env.KAJABI_FIELD_RESULT_CODE || 'Result Code', ...(process.env.KAJABI_FIELD_RESULT_URL ? [process.env.KAJABI_FIELD_RESULT_URL] : []),
+  ...(process.env.KAJABI_FIELD_SPLIT ? [process.env.KAJABI_FIELD_SPLIT] : [])]
+// the same defaults as api/quiz-submit.js: the tag names Burhan put in the handover doc
+const SEGMENT_DEFAULTS = { KAJABI_TAG_SEGMENT_A: 'Quiz Taker Segment A', KAJABI_TAG_SEGMENT_B: 'Quiz Taker Segment B', KAJABI_TAG_SEGMENT_C: 'Quiz Taker Segment C' }
+const SEGMENT_ENV = Object.keys(SEGMENT_DEFAULTS)
 
 function ask(question, hidden) {
   return new Promise((resolve) => {
@@ -95,8 +98,7 @@ else {
   ok(`${tags.length} tags can be read:`)
   for (const x of tags) console.log(`          ${String(x.id).padEnd(12)} ${x.attributes?.name ?? ''}`)
   for (const env of SEGMENT_ENV) {
-    const v = (process.env[env] || '').trim()
-    if (!v) { warn(`${env} is not set yet (put the tag id or the exact tag name from the list above in .env / Vercel)`); continue }
+    const v = (process.env[env] || SEGMENT_DEFAULTS[env]).trim()
     const hit = /^\d+$/.test(v) ? tags.find((x) => String(x.id) === v) : tags.find((x) => (x.attributes?.name || '').trim().toLowerCase() === v.toLowerCase())
     hit ? ok(`${env} = "${hit.attributes?.name}" (tag id ${hit.id})`) : bad(`${env} = "${v}": no tag with that ${/^\d+$/.test(v) ? 'id' : 'name'}`)
   }

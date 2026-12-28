@@ -68,6 +68,7 @@ A second, independent pass checked every claim below against the same sources.
 | Workshop Loop | copy text |
 | *(title in `KAJABI_FIELD_RESULT_CODE`)* | the result code, e.g. `1ABAB…` |
 | *(title in `KAJABI_FIELD_RESULT_URL`)* | `https://biglogodeals.vercel.app/result?r=<code>` |
+| *(title in `KAJABI_FIELD_SPLIT`)* | `0` or `1` (A/B split for subject-line tests) |
 
 `KAJABI_TEXT_FORMAT=name` switches the four text fields to block names (`Price_Line 1`, `Near_Miss 3`,
 `Focus_Area 2 (Close)`, `Workshop_Loop 2`). The default is the full copy text. A field title that is not found in
@@ -86,9 +87,10 @@ After adding them, **redeploy**, because env vars only apply to new deployments.
 | `KAJABI_FORM_ID` | no | defaults to `2149822428` (Quiz Takers Form) |
 | `KAJABI_FIELD_RESULT_CODE` | no | exact **title** of the result-code custom field; defaults to `Result Code` |
 | `KAJABI_FIELD_RESULT_URL` | optional | exact title of a "Results Link" field, if Burhan prefers a full-URL field |
-| `KAJABI_TAG_SEGMENT_A` | when the tags exist | the Segment A tag: its numeric **tag id**, or its **exact name** as Burhan wrote it in the shared doc (looked up once, then cached) |
-| `KAJABI_TAG_SEGMENT_B` | 〃 | the same for Segment B |
-| `KAJABI_TAG_SEGMENT_C` | 〃 | the same for Segment C |
+| `KAJABI_TAG_SEGMENT_A` | optional | the Segment A tag: its numeric **tag id**, or its **exact name** (looked up once, then cached). Default: **Quiz Taker Segment A**, the name Burhan put in the shared doc |
+| `KAJABI_TAG_SEGMENT_B` | 〃 | the same for Segment B (default **Quiz Taker Segment B**) |
+| `KAJABI_TAG_SEGMENT_C` | 〃 | the same for Segment C (default **Quiz Taker Segment C**) |
+| `KAJABI_FIELD_SPLIT` | optional | exact title of the field Burhan's subject-line A/B test splits on. Gets `0` or `1`, from a hash of the email: about half each, and the same group on a retake. Not sent while unset |
 | `KAJABI_TEXT_FORMAT` | no | `full` (default) or `name` |
 | `KAJABI_ALLOWED_HOSTS` | no | extra allowed hosts, comma-separated (e.g. a future custom domain) |
 | `KAJABI_DRY_RUN` | **never in production** | `1` = only read from Kajabi and answer with what would be sent |
@@ -134,7 +136,8 @@ Kajabi inserts a custom field into an email as a Liquid object named after its h
 `contact.` prefix), where N is that field's number ([Kajabi help](https://help.kajabi.com/en/articles/12696110-how-to-create-and-use-liquid-objects-in-email-marketing)). It "only fills in for contacts who've
 submitted an answer", which every quiz taker has. Pick it from the email editor's **Personalize** menu so the number is right.
 
-- If the field stores the **code**: `https://biglogodeals.vercel.app/result?r={{custom_N}}`
+- If the field stores the **code**: `https://biglogodeals.vercel.app/result?r={{custom_N}}`. Burhan's "Result Code" field is
+  **`custom_12`**, so the button is `https://biglogodeals.vercel.app/result?r={{ custom_12 }}` (confirm in the test send).
 - If the field stores the **full URL**: use `{{custom_N}}` as the button link.
 
 ## 5. Test before launch

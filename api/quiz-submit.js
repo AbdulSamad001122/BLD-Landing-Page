@@ -57,6 +57,18 @@ export const FIELDS = {
   'Workshop Loop': ({ r }) => (r.workshopLoop ? text(fill(WORKSHOP_LOOP[r.workshopLoop], r), `Workshop_Loop ${r.workshopLoop}`) : ''),
   'env:KAJABI_FIELD_RESULT_CODE': ({ code }) => code,
   'env:KAJABI_FIELD_RESULT_URL': ({ code }) => resultUrl(code, SITE_URL),
+  'env:KAJABI_FIELD_SPLIT': ({ email }) => splitGroup(email),
+}
+
+/**
+ * "0" or "1" for Burhan's subject-line A/B test (Kajabi has no A/B test in sequences, so his automation branches on
+ * this field). Taken from a hash of the email, not Math.random(): about half get each, and a person who retakes the
+ * quiz stays in the same group instead of being switched to the other subject lines.
+ */
+export function splitGroup(email) {
+  let h = 0x811c9dc5 // FNV-1a
+  for (const ch of String(email || '').trim().toLowerCase()) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193) }
+  return String((h >>> 0) % 2)
 }
 
 /** field titles used when their env var is unset: "Result Code" is the field we asked Burhan to create */
@@ -65,6 +77,11 @@ const ENV_TITLE_DEFAULTS = { KAJABI_FIELD_RESULT_CODE: 'Result Code' }
 const API = 'https://api.kajabi.com'
 const DEFAULT_FORM_ID = '2149822428' // "Quiz Takers Form"
 const SEGMENT_TAG_ENV = { A: 'KAJABI_TAG_SEGMENT_A', B: 'KAJABI_TAG_SEGMENT_B', C: 'KAJABI_TAG_SEGMENT_C' }
+/** the tag names Burhan created (shared Kajabi handover doc); a KAJABI_TAG_SEGMENT_* env var overrides them */
+export const SEGMENT_TAG_DEFAULTS = {
+  KAJABI_TAG_SEGMENT_A: 'Quiz Taker Segment A', KAJABI_TAG_SEGMENT_B: 'Quiz Taker Segment B', KAJABI_TAG_SEGMENT_C: 'Quiz Taker Segment C',
+}
+const segmentTag = (env) => process.env[env] || SEGMENT_TAG_DEFAULTS[env]
 const NAME_FALLBACK = 'Friend' // Kajabi's form submit requires a name; used only when the quiz sent no first name
 
 const MAX_BODY = 2048
@@ -162,7 +179,7 @@ async function sync({ clientId, clientSecret, email, first, answers, r, code }) 
   const custom = {}
   const sent = {} // title → handle (dry-run report)
   const missing = []
-  const ctx = { r, answers, code }
+  const ctx = { r, answers, code, email }
   for (const [key, fn] of Object.entries(FIELDS)) {
     const title = key.startsWith('env:') ? (process.env[key.slice(4)] || ENV_TITLE_DEFAULTS[key.slice(4)]) : key
     if (!title) continue // env-named field not configured yet
@@ -178,10 +195,10 @@ async function sync({ clientId, clientSecret, email, first, answers, r, code }) 
     let tagId = null
     let tagError
     try {
-      tagId = await segmentTagId(auth, process.env[tagEnv], tagEnv)
+      tagId = await segmentTagId(auth, segmentTag(tagEnv), tagEnv)
     } catch (e) {
       if (e.step !== 'tag_lookup') throw e
-      tagError = `no Kajabi tag named "${String(process.env[tagEnv]).trim()}" (${tagEnv})` // still report the fields
+      tagError = `no Kajabi tag named "${String(segmentTag(tagEnv)).trim()}" (${tagEnv})` // still report the fields
     }
     console.log(`[quiz-submit] dry run: ${Object.keys(custom).length} fields mapped, ${missing.length} missing, segment ${r.segment} tag ${tagId || 'not set'}; nothing sent`)
     return {
@@ -218,7 +235,7 @@ async function sync({ clientId, clientSecret, email, first, answers, r, code }) 
   }
 
   // looked up only now, after the contact and its fields are saved: a wrong tag name must not lose the lead
-  const tagId = await segmentTagId(auth, process.env[tagEnv], tagEnv)
+  const tagId = await segmentTagId(auth, segmentTag(tagEnv), tagEnv)
   if (!tagId) console.error(`[quiz-submit] ${tagEnv} is not set: contact saved without a segment tag, so no results email is triggered`)
   if (tagId) {
     await kajabi(auth, 'tag', 'POST', `/v1/contacts/${encodeURIComponent(contactId)}/relationships/tags`, {

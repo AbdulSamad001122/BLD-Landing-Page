@@ -15,7 +15,7 @@ const out = (...a) => process.stdout.write(a.join(' ') + '\n')
 
 /* ---------- fake Kajabi ---------- */
 const FIELD_TITLES = ['Current Clients Count', 'Monthly Fee Per Client', 'Proposals Per Win', 'Clients Replaced', 'Extra Clients',
-  'Annual Roster', 'Proposals Avoided', 'Price Line', 'Near Miss Story', 'Focus Area', 'Workshop Loop', 'Result Code', 'Results Link']
+  'Annual Roster', 'Proposals Avoided', 'Price Line', 'Near Miss Story', 'Focus Area', 'Workshop Loop', 'Result Code', 'Results Link', 'Split Group']
 const HANDLE = Object.fromEntries(FIELD_TITLES.map((t, i) => [t, `custom_${i + 1}`]))
 
 let calls = []
@@ -46,6 +46,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (key === 'GET /v1/contact_tags') return json(200, { data: [
     { id: '700', type: 'contact_tags', attributes: { name: 'BLD Quiz - Segment A (old)' } },
     { id: '777', type: 'contact_tags', attributes: { name: 'BLD Quiz - Segment A' } },
+    { id: '888', type: 'contact_tags', attributes: { name: 'Quiz Taker Segment A' } },
   ], meta: { total_pages: 1 } })
   return json(404, { errors: [{ status: '404' }] })
 }
@@ -124,7 +125,7 @@ await test('happy path: token once, every mapped field with the right value, tag
   assert.equal(v('Workshop Loop'), WORKSHOP_LOOP[1])
   assert.equal(v('Result Code'), EX1)
   assert.equal(v('Results Link'), `https://biglogodeals.vercel.app/result?r=${EX1}`)
-  assert.equal(Object.keys(a).length, 2 + FIELD_TITLES.length)
+  assert.equal(Object.keys(a).length, 2 + FIELD_TITLES.length - 1) // all but Split Group (KAJABI_FIELD_SPLIT unset)
 
   const look = only('GET /v1/contacts')[0].url.searchParams
   assert.equal(look.get('filter[site_id]'), '77'); assert.equal(look.get('filter[email_contains]'), EMAIL)
@@ -167,14 +168,15 @@ await test("TEXT_FORMAT 'name' sends block names", async () => {
   assert.equal(a[HANDLE['Clients Replaced']], '11')
 })
 
-await test('optional env-named fields and tags are skipped while unset ("Result Code" falls back to its default title)', async () => {
+await test('unset env: optional fields skipped, "Result Code" and Burhan\'s tag names ("Quiz Taker Segment A") used by default', async () => {
   for (const k of ['KAJABI_FIELD_RESULT_CODE', 'KAJABI_FIELD_RESULT_URL', 'KAJABI_TAG_SEGMENT_A']) delete process.env[k]
   const r = await run({ body: { email: EMAIL, code: EX1 } })
   Object.assign(process.env, ENV)
   assert.equal(r.statusCode, 200)
   const a = JSON.parse(only('POST /v1/forms/2149822428/submit')[0].body).data.attributes
   assert.equal(a[HANDLE['Result Code']], EX1); assert.equal(a[HANDLE['Results Link']], undefined)
-  assert.equal(only('POST /v1/contacts/901/relationships/tags').length, 0)
+  assert.equal(a[HANDLE['Split Group']], undefined)
+  assert.equal(JSON.parse(only('POST /v1/contacts/901/relationships/tags')[0].body).data[0].id, '888')
 })
 
 await test('405 for non-POST', async () => {
@@ -442,6 +444,21 @@ await test('submit 500 is still not resubmitted (Kajabi may have run it)', async
   script['POST /v1/forms/2149822428/submit'] = [500]
   const r = await run({ body: { email: EMAIL, code: EX1 } })
   assert.equal(r.statusCode, 502); assert.equal(only('POST /v1/forms/2149822428/submit').length, 1)
+})
+
+await test('KAJABI_FIELD_SPLIT: "0" or "1", the same for the same email on a retake, about half each', async () => {
+  process.env.KAJABI_FIELD_SPLIT = 'Split Group'
+  try {
+    const got = []
+    for (const email of [EMAIL, EMAIL.toUpperCase()]) {
+      await run({ body: { email, code: EX1 } })
+      got.push(JSON.parse(only('POST /v1/forms/2149822428/submit').at(-1).body).data.attributes[HANDLE['Split Group']])
+    }
+    assert.ok(got[0] === '0' || got[0] === '1', got[0]); assert.equal(got[1], got[0])
+  } finally { delete process.env.KAJABI_FIELD_SPLIT }
+  let ones = 0
+  for (let i = 0; i < 4000; i++) ones += mod.splitGroup(`person${i}@agency${i % 37}.com`) === '1'
+  assert.ok(ones > 1800 && ones < 2200, `${ones} of 4000 in group 1`)
 })
 
 await test('nothing logged contains the email, name, token or Kajabi bodies', async () => {
