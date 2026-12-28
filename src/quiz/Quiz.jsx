@@ -479,14 +479,30 @@ function ScreenList({ idx, go, onClose }) {
 
 /* this tab's progress (answers + Back trail), so a refresh mid-quiz carries on where the visitor was */
 const PROGRESS = 'bld-quiz-progress'
+const isKey = (x, k) => typeof k === 'string' && x.options.some((o) => o.key === k)
+/* is v a usable answer to screen x? (a letter it offers, a non-empty pick list, or text) */
+function answered(x, v) {
+  if (x.type === 'open') return typeof v === 'string'
+  if (!x.options) return false
+  return x.multi ? Array.isArray(v) && v.length > 0 && v.every((k) => isKey(x, k)) : isKey(x, v)
+}
+/* only answers the quiz could have produced: anything else saved (old schema, edited storage) is dropped */
+function cleanAnswers(raw) {
+  const a = {}
+  for (const x of FLOW) {
+    if (!Object.prototype.hasOwnProperty.call(raw, x.id)) continue
+    const v = raw[x.id]
+    if (x.multi && Array.isArray(v)) a[x.id] = [...new Set(v.filter((k) => isKey(x, k)))]
+    else if (answered(x, v)) a[x.id] = v
+  }
+  return onRoute(a)
+}
 function loadProgress() {
   try {
     const p = JSON.parse(sessionStorage.getItem(PROGRESS))
-    if (p && typeof p.answers === 'object' && !Array.isArray(p.answers) && Array.isArray(p.trail)) {
-      return { answers: onRoute(p.answers), trail: p.trail.filter((i) => Number.isInteger(i) && FLOW[i]) }
-    }
+    if (p && typeof p.answers === 'object' && !Array.isArray(p.answers)) return { answers: cleanAnswers(p.answers) }
   } catch { /* nothing saved, unreadable, or storage blocked */ }
-  return { answers: {}, trail: [] }
+  return { answers: {} }
 }
 function saveProgress(answers, trail) {
   try { sessionStorage.setItem(PROGRESS, JSON.stringify({ answers, trail })) } catch { /* storage blocked: no restore on refresh */ }
@@ -512,11 +528,15 @@ export default function Quiz() {
   const [panel, setPanel] = useState(false)
   const [sending, setSending] = useState(false)
   const timer = useRef(null)
-  const trail = useRef(idx > 0 ? saved.trail : []) // screens visited, so Back retraces the route taken
+  // screens visited, so Back retraces the route taken. After a refresh it is rebuilt from the route itself,
+  // so a stale or edited saved trail can never lead off the route
+  const trail = useRef((() => { const r = routeOf(saved.answers), at = r.indexOf(idx); return at > 0 ? r.slice(0, at) : [] })())
+  const sendingRef = useRef(false) // the contact is being sent: no more moving between screens
   const backRef = useRef(null) // a screen with its own steps (Q3 slide) steps back through them first
   const s = FLOW[idx]
 
   const go = (i, back) => {
+    if (sendingRef.current) return
     clearTimeout(timer.current)
     if (!back) trail.current.push(idx)
     setPanel(false)
@@ -550,11 +570,19 @@ export default function Quiz() {
 
   // keep the answers and the Back trail for this tab, so a refresh carries on where the visitor was
   const done = useRef(false)
+  const answersRef = useRef(answers)
+  answersRef.current = answers
   useEffect(() => { if (!done.current) saveProgress(answers, trail.current) }, [answers, idx])
 
   // coming back to this page from the result with the browser's Back (page kept in memory): the form works again
   useEffect(() => {
-    const on = (e) => { if (e.persisted) { setSending(false); done.current = false } }
+    const on = (e) => {
+      if (!e.persisted) return
+      sendingRef.current = false
+      setSending(false)
+      done.current = false
+      saveProgress(answersRef.current, trail.current) // cleared on submit; saved again so a refresh keeps it
+    }
     window.addEventListener('pageshow', on)
     return () => window.removeEventListener('pageshow', on)
   }, [])
@@ -562,19 +590,18 @@ export default function Quiz() {
   /* the email form: the result goes in the link (/result?r=CODE, no name or email in it); the contact goes to
      SUBMIT_URL. The visitor always lands on their result, even if that call fails or is slow. */
   const submit = async ({ email, first }) => {
-    if (sending) return
+    if (sendingRef.current) return
     const final = onRoute(answers)
     const code = encode(final)
     if (!code) {
       // not every question on their route is answered (e.g. /quiz#calculating opened directly): back to the first gap
-      const gap = routeOf(final).find((j) => {
-        const x = FLOW[j]
-        const v = final[x.id]
-        return x.type === 'question' && !(Array.isArray(v) ? v.length : v != null)
-      })
-      go(gap ?? 0)
+      const route = routeOf(final)
+      const gap = route.find((j) => FLOW[j].type === 'question' && !answered(FLOW[j], final[FLOW[j].id])) ?? 0
+      trail.current = route.slice(0, Math.max(0, route.indexOf(gap))) // Back from there walks the route, not to here
+      go(gap, true)
       return
     }
+    sendingRef.current = true
     setSending(true)
     try { sessionStorage.setItem('bld-quiz-answers', JSON.stringify(final)) } catch { /* storage blocked: the code in the link is enough */ }
     // keepalive lets the request finish even after the page moves on, so it is not cancelled after the wait;

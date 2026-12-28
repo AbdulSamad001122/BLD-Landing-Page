@@ -91,6 +91,16 @@ for (const [from, to, g] of [['A', 'B', 'a'], ['A', 'D', 'a'], ['B', 'A', 'b'], 
 const yes = finished.find(({ answers }) => answers.calc7).answers
 assert.ok(!('calc7' in onRoute({ ...yes, calc6: 'C' })))
 
+// a refreshed #screen is refused when the answers can't get there
+const segA = done('A')
+assert.equal(reachable(END, {}), false)
+assert.equal(reachable(AT['q2-a'], { q1: 'A' }), false, 'q2 unanswered')
+assert.equal(reachable(AT.b3, segA), false, 'Segment B screen with Segment A answers')
+assert.equal(reachable(AT.a6, { ...segA, a5: [] }), false, 'multi-select with no pick')
+assert.equal(reachable(AT.calc7, { ...segA, calc6: 'C' }), false, 'calc7 after "Not yet"')
+assert.equal(reachable(AT['c-clarity'], { q1: 'A', q2: 'B' }), false)
+assert.equal(reachable(AT.calc7, { ...segA, calc6: 'A' }), true)
+
 // a quiz left part-way has no code (the capture screen sends the visitor back instead)
 assert.equal(encode(onRoute({ q1: 'A', q2: 'A' })), null)
 assert.equal(encode({}), null)
