@@ -1,9 +1,17 @@
 /*
  * Result page copy (draft, the first and only result page): from "Quiz Assets _ Big Logo Deals _ Designers (1).docx".
  * Words are the doc's. Only changes: the doc's all-caps lines are set in sentence case (as on the rest of the quiz),
- * "::" after "firms" is one colon, and [X] is filled from the calculator (see clientsPerContract below).
+ * "::" after "firms" is one colon, and [X] is filled from the calculator: [X] = [CLIENTS_REPLACED] from
+ * computeResult() in src/quiz/results.js (the doc's Quiz Logic, Section 4).
  * **bold** = bold in the doc.
  */
+
+/*
+ * The doc's Copy Blocks (alternate headline, logo bar, stat cards, price line, near-miss story, focus area,
+ * workshop loop, and Jill's three edited lines; text in src/shared/copyBlocks.js).
+ * false = Jill's page exactly as it was (her lines, none of the new blocks), still with the new [X] maths.
+ */
+export const SHOW_COPY_BLOCKS = true
 
 export const RESULT = {
   steps: ['Your results', 'Watch the workshop', 'Book a $100K contract strategy call'],
@@ -166,15 +174,4 @@ export const RESULT = {
     cta: 'Watch the exclusive Big Logo Deals workshop',
     sign: ['Big Logo Deals:', 'It’s the Positioning, Authority, and Revenue That Changes Your Business Forever'],
   },
-}
-
-/*
- * [X] = how many of the visitor's current clients add up to $100K over a year, from Calculator Q2
- * ("What does a typical client pay you a month?"). Each answer's range is read at a middle value and
- * rounded up. DRAFT ASSUMPTION, to confirm with the client.
- */
-const MONTHLY = { a: 1500, b: 3500, c: 7500, d: 12500 }
-export function clientsPerContract(calc2) {
-  const fee = MONTHLY[String(calc2 || '').toLowerCase()] || MONTHLY.b // the quiz stores 'A'-'D'; no answer (page opened directly): the second range
-  return Math.max(1, Math.ceil(100000 / (fee * 12)))
 }

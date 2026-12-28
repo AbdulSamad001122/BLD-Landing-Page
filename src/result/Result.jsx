@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Blinds from '../shared/Blinds.jsx'
 import { delay, rich, Arrow, Tick } from '../quiz/ui.jsx'
-import { RESULT as R, clientsPerContract } from './resultData.js'
+import { RESULT as R } from './resultData.js'
+import { pageText } from './pageText.js'
 import { GrainShop, GrainTower, GrainTag, GrainScope, GrainTeam, GrainTarget, GrainTalk, GrainTrophy } from './icons-grain.jsx'
 import { IcPlay } from './icons.jsx'
 import { logos } from '../landing/copy.jsx'
@@ -12,6 +13,7 @@ import { logos } from '../landing/copy.jsx'
  * Dark hero with the landing blinds and the result dial · reading column · workshop invitation ·
  * the "club" (census bars, Promethean Research stack) · case study · testimonials · rates · closing (dark).
  * Workshop / call links are placeholders until the real URLs are known.
+ * The personal parts (the number, the logo bar, the stat cards and the swappable lines) come from pageText().
  */
 const WORKSHOP_URL = '#workshop'
 
@@ -101,7 +103,7 @@ function LinkBtn({ href, children, ghost, blue }) {
 /* the score ring: one segment per current client, filling one after another until the ring is whole
    (= one $100K+ contract). The number in the middle is [X]. */
 /* ---------- hero: the dial ---------- */
-function HeroSection({ hero, x }) {
+function HeroSection({ hero, x, alt }) {
   return (
     <section className="rs-hero" id="results">
       <Blinds strips={RESULT_BLINDS} className="rs-hero__blinds" />
@@ -110,7 +112,14 @@ function HeroSection({ hero, x }) {
           <h1 className="v2-ps__display v2-in">{hero.title}</h1>
           <p className="v2-ps__sub v2-ps__sub--light v2-in" style={delay(1)}>{hero.question}</p>
           <p className="rs-hero__based v2-in" style={delay(2)}>{hero.based}</p>
-          <p className="rs-eq v2-in" style={delay(3)}><span>{hero.eq[0]}</span> <b>{x}</b> <span>{hero.eq[1]}</span></p>
+          {alt ? (
+            <>
+              <p className="rs-eq rs-eq--alt v2-in" style={delay(3)}>{alt.title}</p>
+              <p className="rs-hero__altline v2-in" style={delay(4)}>{alt.line}</p>
+            </>
+          ) : (
+            <p className="rs-eq v2-in" style={delay(3)}><span>{hero.eq[0]}</span> <b>{x}</b> <span>{hero.eq[1]}</span></p>
+          )}
         </div>
         <div className="rs-hero__dial v2-in" style={delay(2)}><RingDial x={x} /></div>
         {/* Ledge, the same cut-out photo as the landing hero, standing on the bottom edge */}
@@ -452,6 +461,70 @@ function HowBadge({ yes }) {
   )
 }
 
+/* the row of client buildings in the "[X] clients = one $100K+ contract" line: one per client replaced (1 to 11),
+   in rows that stay inside the page: up to 6 a row on wider screens, up to 4 on a phone (more rows, centred) */
+function useNarrow(q = '(max-width: 640px)') {
+  const [m, setM] = useState(() => window.matchMedia(q).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(q), on = () => setM(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [q])
+  return m
+}
+function ClientChips({ n }) {
+  const phone = useNarrow()
+  const max = phone ? 4 : 6
+  const rows = Math.ceil(n / max), per = Math.ceil(n / rows)
+  // fuller rows at the bottom, where the line to the tower starts
+  const sizes = Array.from({ length: rows }, (_, i) => Math.floor((n + i) / rows))
+  let k = 0
+  return (
+    <span className={`rs-chips${rows > 1 ? ' is-rows' : ''}`} style={{ '--per': per }}>
+      {sizes.map((size, r) => (
+        <span key={r} className="rs-chips__row">
+          {Array.from({ length: size }, () => { const i = k++; return <span key={i} className="rs-chip" style={{ '--i': i }}><GrainShop size="100%" /></span> })}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/* the doc's logo bar (A3): [CLIENT_COUNT] small tiles, [CROSSED] of them struck through, an arrow, one large
+   "One big logo" tile; the caption under it names the picture for screen readers. Then the three stat cards (A4). */
+function RosterSection({ roster, stats }) {
+  const [ref, seen] = useSeen()
+  const cols = Math.min(roster.count, 6)
+  return (
+    <section className={`rs-roster${seen ? ' is-in' : ''}`} ref={ref} aria-labelledby="rs-roster-label">
+      <div className="v2-ps__wrap">
+        <p className="rs-roster__label" id="rs-roster-label">{roster.label}</p>
+        <div className="rs-roster__bar" role="img" aria-labelledby="rs-roster-cap" style={{ '--n': roster.count, '--cols': cols, '--x': roster.crossed }}>
+          <span className="rs-roster__tiles">
+            {Array.from({ length: roster.count }, (_, i) => (
+              <span key={i} className={`rs-roster__tile${i < roster.crossed ? ' is-out' : ''}`} style={{ '--i': i }}>
+                <GrainShop size="100%" />
+              </span>
+            ))}
+          </span>
+          <span className="rs-roster__arrow"><Arrow /></span>
+          <span className="rs-roster__big"><GrainTower size="100%" /><b>{roster.bigTile}</b></span>
+        </div>
+        <p className="rs-roster__cap" id="rs-roster-cap">{roster.caption}</p>
+        <ul className="rs-stats">
+          {stats.map((c, i) => (
+            <li key={c.label} className="rs-stat" style={{ '--i': i }}>
+              <span className="rs-stat__label">{c.label}</span>
+              <b className="rs-stat__num">{c.value}</b>
+              <span className="rs-stat__cap">{c.caption}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}
+
 /* fades a block in when it scrolls into view */
 function Reveal({ as: Tag = 'div', className = '', children, ...rest }) {
   const [ref, seen] = useSeen()
@@ -476,9 +549,9 @@ function useNoOrphans(rootRef) {
   })
 }
 
-export default function Result({ answers }) {
-  const x = clientsPerContract(answers.calc2)
-  const fill = (t) => t.replace('[X]', x)
+export default function Result({ result }) {
+  const t = pageText(result)
+  const x = t.x
   const { hero, meaning, invite, club, story, proof, rates, change } = R
   const step = useStep()
   const rootRef = useRef(null)
@@ -496,29 +569,30 @@ export default function Result({ answers }) {
       </nav>
 
       {/* hero: the result, as a dial */}
-      <HeroSection hero={hero} x={x} />
+      <HeroSection hero={hero} x={x} alt={t.alt} />
 
       {/* what the number means */}
       <section className="rs-mean">
-        {/* [X] small-business icons = one $100K+ Big Logo */}
-        <Reveal className="rs-scale">
+        {/* the doc's logo bar (A3) and three stat cards (A4), right after the headline */}
+        {t.roster && <RosterSection roster={t.roster} stats={t.stats} />}
+
+        {/* [X] small-business icons = one $100K+ Big Logo, with Jill's two lines (hidden with the alternate headline) */}
+        {t.lead && <Reveal className="rs-scale" style={{ '--per': Math.min(x, 6) }}>
           <div className="v2-ps__wrap rs-flow">
-            <div className="rs-eqrow" aria-hidden="true">
+            <div className={`rs-eqrow${x > 3 ? ' is-many' : ''}`} aria-hidden="true">
               <div className="rs-eqrow__clients">
-                {Array.from({ length: x }, (_, i) => (
-                  <span key={i} className="rs-chip" style={{ '--i': i }}><GrainShop size="100%" /></span>
-                ))}
+                <ClientChips n={x} />
               </div>
               <span className="rs-eqrow__eq">=</span>
               <span className="rs-flow__line" />
               <span className="rs-logo-block"><GrainTower size="100%" /><b>$100K+</b></span>
             </div>
             <div className="rs-scale__caps">
-              <p className="v2-ps__sub">{fill(meaning.lead)}</p>
-              <p className="v2-ps__h rs-flow__same">{meaning.same}</p>
+              <p className="v2-ps__sub">{t.lead}</p>
+              <p className="v2-ps__h rs-flow__same">{t.same}</p>
             </div>
           </div>
-        </Reveal>
+        </Reveal>}
 
         {/* time and effort, then what clients demand */}
         <div className="rs-demand-band">
@@ -538,6 +612,7 @@ export default function Result({ answers }) {
                 )
               })}
             </div>
+            {t.priceLine && <Reveal as="p" className="rs-demand__price">{t.priceLine}</Reveal>}
           </div>
         </div>
 
@@ -550,27 +625,43 @@ export default function Result({ answers }) {
               <p className="v2-ps__sub v2-ps__sub--light">{meaning.replace}</p>
               <p className="rs-market__big">{meaning.changes[0]}</p>
               <p className="rs-market__next">{meaning.changes[1]}</p>
+              {t.nearMiss && <p className="rs-market__story">{t.nearMiss}</p>}
             </Reveal>
           </div>
         </div>
 
         {/* three key areas */}
         <div className="v2-ps__wrap rs-areas">
-          <Reveal className="rs-areas__copy"><p className="v2-ps__sub">{meaning.areas}</p></Reveal>
-          <Reveal as="ol" className="rs-areas__path">
-            {meaning.areaWords.map((w, i) => {
+          <Reveal className="rs-areas__copy"><p className="v2-ps__sub">{t.areas}</p></Reveal>
+          <Reveal as="ol" className={`rs-areas__path${t.focusIndex != null ? ' has-focus' : ''}`}>
+            {t.areaWords.map((w, i) => {
               const Ic = [GrainTarget, GrainTalk, GrainTrophy][i]
-              return <li key={w} style={{ '--i': i }}><span><Ic size="100%" /></span><b>{w}</b></li>
+              const on = i === t.focusIndex
+              return <li key={w} className={on ? 'is-focus' : undefined} aria-current={on ? 'step' : undefined} style={{ '--i': i }}><span><Ic size="100%" /></span><b>{w}</b></li>
             })}
           </Reveal>
         </div>
+
+        {/* the visitor's first focus area (A6 lead-in, [FOCUS_AREA], [WORKSHOP_LOOP]) */}
+        {t.focus && (
+          <div className="v2-ps__wrap rs-focus">
+            <Reveal className="rs-focus__card">
+              <p className="rs-focus__lead">{t.focusLead}</p>
+              <div className="rs-focus__body">
+                <span className="rs-focus__ico">{(() => { const Ic = [GrainTarget, GrainTalk, GrainTrophy][t.focusIndex]; return <Ic size="100%" /> })()}</span>
+                <p className="rs-focus__text"><b>{t.focus.name}</b> {t.focus.text}</p>
+              </div>
+              <p className="rs-focus__loop">{t.loop}</p>
+            </Reveal>
+          </div>
+        )}
 
         {/* workshop teaser: its own band, headline and lead centred over a wide video */}
         <div className="rs-teaser-band">
           <div className="v2-ps__wrap rs-teaser">
             <Reveal className="rs-teaser__copy">
               <h2 className="rs-title">{meaning.close}</h2>
-              <p className="v2-ps__sub">{meaning.watch}</p>
+              {t.watch && <p className="v2-ps__sub">{t.watch}</p>}
             </Reveal>
             <Reveal as="a" href="#workshop" className="rs-teaser__thumb" onClick={(e) => { e.preventDefault(); jump('workshop') }} aria-label={invite.title}>
               <img src="/images/result/workshop-thumb.webp" alt="" width="1600" height="900" loading="lazy" />
