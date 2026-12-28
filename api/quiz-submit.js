@@ -56,7 +56,7 @@ export const FIELDS = {
     : ''),
   'Workshop Loop': ({ r }) => (r.workshopLoop ? text(fill(WORKSHOP_LOOP[r.workshopLoop], r), `Workshop_Loop ${r.workshopLoop}`) : ''),
   'env:KAJABI_FIELD_RESULT_CODE': ({ code }) => code,
-  'env:KAJABI_FIELD_RESULT_URL': ({ code }) => resultUrl(code),
+  'env:KAJABI_FIELD_RESULT_URL': ({ code }) => resultUrl(code, SITE_URL),
 }
 
 /** field titles used when their env var is unset: "Result Code" is the field we asked Burhan to create */
@@ -75,6 +75,9 @@ const HANDLES_TTL_MS = 10 * 60_000
 const TOKEN_EARLY_MS = 60_000 // refresh the token this long before Kajabi says it expires
 
 const LIVE_HOST = 'biglogodeals.vercel.app'
+// the public site address used in emailed links; set SITE_URL (e.g. https://quiz.example.com) when a custom domain
+// goes live. Its host is also accepted by the origin check. Keep the vercel.app alias working so old links still open.
+const SITE_URL = (process.env.SITE_URL || `https://${LIVE_HOST}`).replace(/\/+$/, '')
 // Previews are allowed by exact host only (VERCEL_URL / VERCEL_BRANCH_URL of the running deployment, or
 // KAJABI_ALLOWED_HOSTS): a pattern like biglogodeals-*.vercel.app would also match anyone's project named "biglogodeals-x".
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
@@ -192,9 +195,18 @@ async function sync({ clientId, clientSecret, email, first, answers, r, code }) 
   }
 
   // not retried on 5xx: Kajabi may have processed it before failing, and a second submit re-fires its automations
-  await kajabi(auth, 'submit', 'POST', `/v1/forms/${encodeURIComponent(formId)}/submit`, {
-    data: { type: 'form_submissions', attributes: { name: first || NAME_FALLBACK, email, ...custom } },
+  const submit = (attrs) => kajabi(auth, 'submit', 'POST', `/v1/forms/${encodeURIComponent(formId)}/submit`, {
+    data: { type: 'form_submissions', attributes: { name: first || NAME_FALLBACK, email, ...attrs } },
   }, { retry5xx: false })
+  try {
+    await submit(custom)
+  } catch (e) {
+    // Kajabi refused the submit (nothing ran), e.g. a field value it would not accept: keep the lead by submitting
+    // name + email only; the PATCH below then writes the fields (a bad field fails only that step)
+    if (e.step !== 'submit' || (e.status !== 400 && e.status !== 422) || !Object.keys(custom).length) throw e
+    console.warn(`[quiz-submit] kajabi submit refused with fields (HTTP ${e.status}); retrying with name and email only`)
+    await submit({})
+  }
 
   const contactId = await findContact(auth, email)
   if (!contactId) throw fail('contact')
@@ -207,6 +219,7 @@ async function sync({ clientId, clientSecret, email, first, answers, r, code }) 
 
   // looked up only now, after the contact and its fields are saved: a wrong tag name must not lose the lead
   const tagId = await segmentTagId(auth, process.env[tagEnv], tagEnv)
+  if (!tagId) console.error(`[quiz-submit] ${tagEnv} is not set: contact saved without a segment tag, so no results email is triggered`)
   if (tagId) {
     await kajabi(auth, 'tag', 'POST', `/v1/contacts/${encodeURIComponent(contactId)}/relationships/tags`, {
       data: [{ type: 'contact_tags', id: String(tagId) }],
@@ -360,7 +373,7 @@ function originAllowed(headers) {
   const name = host.replace(/:\d+$/, '')
   if (name === LIVE_HOST || LOCAL_HOSTS.has(name)) return true
   // Vercel's own system env vars for this deployment, plus any extra hosts (e.g. a custom domain later)
-  const extra = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, ...(process.env.KAJABI_ALLOWED_HOSTS || '').split(',')]
+  const extra = [hostOf(SITE_URL), process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, ...(process.env.KAJABI_ALLOWED_HOSTS || '').split(',')]
   return extra.some((h) => h && h.trim().toLowerCase() === name)
 }
 

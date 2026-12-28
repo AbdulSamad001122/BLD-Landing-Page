@@ -213,3 +213,12 @@
   .ticker__run[aria-hidden] { display: none; }
   .ticker__window { -webkit-mask-image: none; mask-image: none; }
 }
+
+/* 861-1240px: the photo column is narrow, so a height-sized figure spilled left and bubble 1 covered the CTA.
+   Size the figure by the column width instead (same aspect ratio, still bottom-anchored). */
+@media (min-width: 861px) and (max-width: 1240px) {
+  .hero__figure { height: auto; width: 100%; }
+}
+@media (min-width: 861px) and (max-width: 1180px) {
+  .hero__copy .btn--lg { font-size: 15.5px; padding: 18px 22px; }
+}

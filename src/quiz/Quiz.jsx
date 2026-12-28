@@ -272,10 +272,15 @@ function Capture({ s, onSubmit, sending }) {
           <label key={f.name} className="v2-field">
             <span>{f.label}</span>
             <input type={f.type} name={f.name} required={f.required} autoComplete={f.type === 'email' ? 'email' : 'given-name'}
-              {...(f.type === 'email' ? { pattern: EMAIL_PATTERN, maxLength: 254 } : { maxLength: 80 })} />
+              {...(f.type === 'email' ? {
+                pattern: EMAIL_PATTERN, maxLength: 254,
+                // the browser's own "Please match the requested format." means nothing to a visitor
+                onInvalid: (e) => e.currentTarget.setCustomValidity(e.currentTarget.validity.valueMissing ? '' : EMAIL_HELP),
+                onInput: (e) => e.currentTarget.setCustomValidity(''),
+              } : { maxLength: 80 })} />
           </label>
         ))}
-        <Btn type="submit" wide disabled={sending}>Submit</Btn>
+        <Btn type="submit" wide disabled={sending}>{sending ? 'Sending…' : 'Submit'}</Btn>
       </form>}
     />
   )
@@ -518,6 +523,7 @@ const SUBMIT_URL = '/api/quiz-submit'
 /* the same rule api/quiz-submit.js checks (validEmail), so the browser stops an address the server would refuse
    (e.g. no dot in the domain) instead of the contact being dropped silently */
 const EMAIL_PATTERN = '[^\\s@<>\\(\\)",;:\\\\]+@[^\\s@<>\\(\\)",;:\\\\]+\\.[A-Za-z0-9\\-]{2,}'
+const EMAIL_HELP = 'Please enter your full work email, like name@company.com'
 const SUBMIT_WAIT_MS = 2500
 
 export default function Quiz() {
@@ -579,6 +585,15 @@ export default function Quiz() {
   const answersRef = useRef(answers)
   answersRef.current = answers
   useEffect(() => { if (!done.current) saveProgress(answers, trail.current) }, [answers, idx])
+  // each screen replaces the last one, which drops keyboard / screen-reader focus on <body>: move it to the new
+  // screen's heading (not on first load, so the page does not jump or announce twice)
+  const mainRef = useRef(null)
+  const firstScreen = useRef(true)
+  useEffect(() => {
+    if (firstScreen.current) { firstScreen.current = false; return }
+    const h = mainRef.current?.querySelector('h1, h2')
+    if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }) }
+  }, [idx])
 
   // coming back to this page from the result with the browser's Back (page kept in memory): the form works again
   useEffect(() => {
@@ -647,7 +662,7 @@ export default function Quiz() {
         <div className="v2-bar"><span style={{ width: `${progress}%` }} /></div>
       </header>
 
-      <main className="v2-main" key={s.id}>
+      <main className="v2-main" key={s.id} ref={mainRef}>
         {s.type === 'intro' && <Intro {...props} />}
         {s.type === 'question' && <Question {...props} value={answers[s.id]} onPick={pick} />}
         {s.type === 'open' && <Open {...props} value={answers[s.id]} onText={(v) => setAnswers({ ...answers, [s.id]: v })} />}

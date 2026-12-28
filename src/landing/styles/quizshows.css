@@ -42,3 +42,6 @@
   .qs__lead { font-size: 19px; }
   .qs__body { font-size: 17px; }
 }
+
+/* the sticky column is ~370-405px wide: keep its CTA on one line */
+@media (min-width: 861px) { .qs__cta .btn { width: 100%; padding-inline: 22px; font-size: 17px; } }

@@ -189,8 +189,10 @@
 .v2-form__ask { margin: 0 0 4px; font: 600 var(--fs-sub)/1.25 var(--font-head); color: var(--navy); }
 .v2-field { display: grid; gap: 8px; }
 .v2-field span { font: 600 15px/1.3 var(--font-body); color: var(--navy); }
-.v2-field input { padding: 15px 16px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; font: 400 17px/1.4 var(--font-body); color: var(--ink); }
+.v2-field input { padding: 15px 16px; border-radius: 12px; border: 1.5px solid rgba(0, 48, 73, .35); background: #fff; font: 400 17px/1.4 var(--font-body); color: var(--ink); }
 .v2-field input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 4px rgba(102, 155, 188, .2); }
+.v2-field input:user-invalid { border-color: var(--red); }
+.v2-main h1:focus, .v2-main h2:focus { outline: none; }
 
 /* ==========================================================================
    Slides
@@ -631,7 +633,7 @@ input, textarea { cursor: text; }
 .v2--capture .v2-left .v2-ticks li { line-height: 1.6; }
 .v2--capture .v2-left .v2-loader { margin-bottom: 36px; }
 @media (max-width: 900px) {
-  .v2--capture .v2-left { padding-top: 48px; padding-bottom: 52px; }
+  .v2--capture .v2-left { padding-bottom: 52px; }
   .v2--capture .v2-left .v2-title { margin-bottom: 22px; }
   .v2--capture .v2-left .v2-sub--lead { margin-bottom: 24px; }
   .v2--capture .v2-left .v2-ticks { gap: 20px; }
@@ -658,3 +660,14 @@ input, textarea { cursor: text; }
 .v2-calc__dots i { width: .14em; height: .14em; border-radius: 50%; background: currentColor; }
 @keyframes v2-calc-dot { 0%, 70%, 100% { transform: none; opacity: .35; background: #fff; } 30% { transform: translateY(-.28em); opacity: 1; background: #d6e8f3; } }
 @media (max-width: 900px) { .v2--capture .v2-left { padding-top: 76px; } }
+/* phones: tighter "Calculating…" panel so the email field shows sooner on short screens */
+@media (max-width: 640px) {
+  .v2--capture .v2-left { padding-top: 64px; padding-bottom: 28px; }
+  .v2--capture .v2-left .v2-loader { margin-bottom: 18px; }
+  .v2--capture .v2-left .v2-title { margin-bottom: 12px; }
+  .v2--capture .v2-left .v2-sub--lead { margin-bottom: 14px; }
+  .v2--capture .v2-left .v2-ticks { gap: 10px; }
+  .v2--capture .v2-left .v2-ticks li { line-height: 1.45; }
+  .v2-back { min-height: 44px; }
+  .v2-top__logo { display: flex; align-items: center; min-height: 44px; }
+}

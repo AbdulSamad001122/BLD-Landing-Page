@@ -169,7 +169,7 @@ export const RESULT = {
       'Peers start asking how **you** did it…',
       'You go from being a look-alike to becoming the firm everyone else in your space gets measured against.',
     ],
-    proof: ['**The first logo becomes proof.**', 'That proof builds authority.', 'And that authority helps you land the next logo—and the next.'],
+    proof: ['**The first logo becomes proof.**', 'That proof builds authority.', 'And that authority helps you land the next logo\u2060—\u2060and the next.'],
     goal: ['**One Big Logo isn’t the ultimate goal.**', 'It’s a logo bar full of them.'],
     cta: 'Watch the exclusive Big Logo Deals workshop',
     sign: ['Big Logo Deals:', 'It’s the Positioning, Authority, and Revenue That Changes Your Business Forever'],

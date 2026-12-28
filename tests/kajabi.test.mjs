@@ -426,6 +426,24 @@ await test('a code with stray characters (" 1a-...w). ") is accepted and stored 
   assert.equal(a[HANDLE['Result Code']], EX1)
 })
 
+await test('submit refused (422) with fields: resubmitted with name + email only, fields then PATCHed', async () => {
+  script['POST /v1/forms/2149822428/submit'] = [422]
+  const r = await run({ body: { email: EMAIL, code: EX1 } })
+  assert.equal(r.statusCode, 200)
+  const subs = only('POST /v1/forms/2149822428/submit')
+  assert.equal(subs.length, 2)
+  const second = JSON.parse(subs[1].body).data.attributes
+  assert.deepEqual(Object.keys(second).sort(), ['email', 'name'])
+  assert.equal(JSON.parse(only('PATCH /v1/contacts/901')[0].body).data.attributes[HANDLE['Result Code']], EX1)
+  assert.equal(only('POST /v1/contacts/901/relationships/tags').length, 1)
+})
+
+await test('submit 500 is still not resubmitted (Kajabi may have run it)', async () => {
+  script['POST /v1/forms/2149822428/submit'] = [500]
+  const r = await run({ body: { email: EMAIL, code: EX1 } })
+  assert.equal(r.statusCode, 502); assert.equal(only('POST /v1/forms/2149822428/submit').length, 1)
+})
+
 await test('nothing logged contains the email, name, token or Kajabi bodies', async () => {
   assert.ok(logged.length > 0, 'expected at least one log line from the failure cases')
   for (const line of logged) {

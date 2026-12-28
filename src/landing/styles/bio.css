@@ -38,7 +38,7 @@
 @media (max-width: 860px) {
   .bo { padding: 88px 0 96px; }
   .bo__wrap { grid-template-columns: 1fr; gap: 40px; }
-  .bo__media { position: static; max-width: 360px; }
+  .bo__media { position: static; max-width: 360px; margin-inline: auto; }
   .bo__stats { grid-template-columns: repeat(3, 1fr); gap: 14px; }
 }
 @media (max-width: 640px) {
