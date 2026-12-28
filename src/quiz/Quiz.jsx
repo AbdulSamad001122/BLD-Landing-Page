@@ -3,6 +3,8 @@ import { SCREENS, GROUPS, LOGO_LABEL, LOGO_NAMES } from './quizData.js'
 import { EXTRAS } from './extras.js'
 import Blinds from '../shared/Blinds.jsx'
 import { delay, rich, Arrow, Tick, Btn } from './ui.jsx'
+import { FLOW, nextId, nextIdx, ctaLabel, routeOf, onRoute, reachable } from './flow.js'
+import { encode } from '../shared/resultCode.js'
 
 /* the landing hero's background strips, tuned for the question panel: the top stays dark behind
    the text and the steel-blue glow rises from the bottom, a little higher towards the right.
@@ -39,7 +41,7 @@ const HERO_BLINDS = [
  * The quiz: layout modelled on the Sacred Sisterhood quiz.
  * Questions: split screen, navy question panel on the left, answers on a light panel on the right.
  * Response slides: a chat thread with Ledge, or a photo layout (see extras.js).
- * Copy comes from quizData.js. Branching follows the doc's screen labels (see nextId).
+ * Copy comes from quizData.js. Branching follows the doc's screen labels (see nextId in flow.js).
  */
 
 const LEDGE = '/images/shared/ledge.webp'
@@ -51,58 +53,6 @@ const LOGO_FILES = {
 }
 
 const ex = (s) => EXTRAS[s.id] || {}
-
-/* the quiz screens in doc order; the result page comes later */
-const FLOW = SCREENS
-const AT = Object.fromEntries(FLOW.map((x, i) => [x.id, i]))
-
-/*
- * where each screen leads, per the doc's labels:
- *  Q2 answer picks the response slide and the segment: A → 2A + Segment A, B & C → 2B&C + Segment B, D → 2D + Segment C
- *  Segment A Q4: A → 4A, B & C → 4B&C, D → 4D. Segment B Q3 → slide 3A–3D, Q4 → slide 4A–4D (one per answer)
- *  each segment ends at the calculator. Calculator Q7 ("What happened to it?") follows up on a "Yes" in Q6,
- *  so "Not yet" goes on to the feedback question.
- * Anything else (or no answer yet, when a screen is opened from the Screens panel): the next screen in doc order.
- */
-function nextId(id, a) {
-  const k = a[id]
-  switch (id) {
-    case 'q2': return k && { A: 'q2-a', B: 'q2-bc', C: 'q2-bc', D: 'q2-d' }[k]
-    case 'q2-a': return 'a3'
-    case 'q2-bc': return 'b3'
-    case 'q2-d': return 'c-clarity'
-    case 'a4': return k && { A: 'a4-a', B: 'a4-bc', C: 'a4-bc', D: 'a4-d' }[k]
-    case 'a4-a': case 'a4-bc': case 'a4-d': return 'a5'
-    case 'a8': return 'calc'
-    case 'b3': return k && `b3-${k.toLowerCase()}`
-    case 'b3-a': case 'b3-b': case 'b3-c': case 'b3-d': return 'b4'
-    case 'b4': return k && `b4-${k.toLowerCase()}`
-    case 'b4-a': case 'b4-b': case 'b4-c': case 'b4-d': return 'b5'
-    case 'b7': return 'calc'
-    case 'calc6': return k === 'C' ? 'feedback' : null
-    default: return null
-  }
-}
-const nextIdx = (i, a) => { const id = nextId(FLOW[i].id, a); return id && id in AT ? AT[id] : i + 1 }
-
-/* "Continue to Q4": the number of the next numbered question on this visitor's route (plain "Continue" if none) */
-function ctaLabel(i, a) {
-  for (let j = nextIdx(i, a), n = 0; j < FLOW.length && n < 10; j = nextIdx(j, a), n++) {
-    if (FLOW[j].type !== 'slide') { const num = EXTRAS[FLOW[j].id]?.num; return num ? `Continue to Q${num}` : 'Continue' }
-  }
-  return 'Continue'
-}
-
-/* the route this visitor is on (unanswered questions read as their first answer), for the progress bar */
-function routeOf(a) {
-  const path = [0]
-  while (path[path.length - 1] < FLOW.length - 1) {
-    const i = path[path.length - 1]
-    const s = FLOW[i]
-    path.push(nextIdx(i, s.options && !a[s.id] ? { ...a, [s.id]: s.options[0].key } : a))
-  }
-  return path
-}
 
 /** sets the listed phrases in the accent colour */
 function withHl(text, phrases = []) {
@@ -295,12 +245,8 @@ function CalcIntro({ s, next }) {
   )
 }
 
-/* the result page (/result) reads the quiz answers from this tab's session storage: nothing goes in the URL */
-function toResult(answers) {
-  try { sessionStorage.setItem('bld-quiz-answers', JSON.stringify(answers)) } catch { /* storage blocked: the page falls back to its default */ }
-  window.location.href = '/result'
-}
-function Capture({ s, answers }) {
+/* the email form: hands the work email and first name to the parent's submit; Submit is disabled while sending */
+function Capture({ s, onSubmit, sending }) {
   return (
     <Split
       tone="capture"
@@ -316,7 +262,11 @@ function Capture({ s, answers }) {
           {s.list.map((t, i) => <li key={t} className="v2-in" style={delay(3 + i)}><span><Tick /></span>{t}</li>)}
         </ul>
       </>}
-      right={<form className="v2-form v2-in" style={delay(3)} onSubmit={(e) => { e.preventDefault(); toResult(answers) }}>
+      right={<form className="v2-form v2-in" style={delay(3)} onSubmit={(e) => {
+        e.preventDefault()
+        const f = new FormData(e.currentTarget)
+        onSubmit({ email: String(f.get('email') || '').trim(), first: String(f.get('first') || '').trim() })
+      }}>
         <p className="v2-form__ask">{s.ask}</p>
         {s.fields.map((f) => (
           <label key={f.name} className="v2-field">
@@ -324,7 +274,7 @@ function Capture({ s, answers }) {
             <input type={f.type} name={f.name} required={f.required} autoComplete={f.type === 'email' ? 'email' : 'given-name'} />
           </label>
         ))}
-        <Btn type="submit" wide>Submit</Btn>
+        <Btn type="submit" wide disabled={sending}>Submit</Btn>
       </form>}
     />
   )
@@ -527,16 +477,66 @@ function ScreenList({ idx, go, onClose }) {
 
 /* ============================================================== app */
 
+/* this tab's progress (answers + Back trail), so a refresh mid-quiz carries on where the visitor was */
+const PROGRESS = 'bld-quiz-progress'
+const isKey = (x, k) => typeof k === 'string' && x.options.some((o) => o.key === k)
+/* is v a usable answer to screen x? (a letter it offers, a non-empty pick list, or text) */
+function answered(x, v) {
+  if (x.type === 'open') return typeof v === 'string'
+  if (!x.options) return false
+  return x.multi ? Array.isArray(v) && v.length > 0 && v.every((k) => isKey(x, k)) : isKey(x, v)
+}
+/* only answers the quiz could have produced: anything else saved (old schema, edited storage) is dropped */
+function cleanAnswers(raw) {
+  const a = {}
+  for (const x of FLOW) {
+    if (!Object.prototype.hasOwnProperty.call(raw, x.id)) continue
+    const v = raw[x.id]
+    if (x.multi && Array.isArray(v)) a[x.id] = [...new Set(v.filter((k) => isKey(x, k)))]
+    else if (answered(x, v)) a[x.id] = v
+  }
+  return onRoute(a)
+}
+function loadProgress() {
+  try {
+    const p = JSON.parse(sessionStorage.getItem(PROGRESS))
+    if (p && typeof p.answers === 'object' && !Array.isArray(p.answers)) return { answers: cleanAnswers(p.answers) }
+  } catch { /* nothing saved, unreadable, or storage blocked */ }
+  return { answers: {} }
+}
+function saveProgress(answers, trail) {
+  try { sessionStorage.setItem(PROGRESS, JSON.stringify({ answers, trail })) } catch { /* storage blocked: no restore on refresh */ }
+}
+function clearProgress() {
+  try { sessionStorage.removeItem(PROGRESS) } catch { /* storage blocked */ }
+}
+
+/* where the email form sends the contact (a Vercel function that passes it on to Kajabi), and how long the
+   visitor waits for it before going to their result anyway */
+const SUBMIT_URL = '/api/quiz-submit'
+const SUBMIT_WAIT_MS = 2500
+
 export default function Quiz() {
-  const [idx, setIdx] = useState(() => Math.max(0, FLOW.findIndex((s) => s.id === window.location.hash.slice(1))))
-  const [answers, setAnswers] = useState({})
+  const [saved] = useState(loadProgress)
+  // the screen in the URL, if this visitor's answers can get there (a refresh mid-quiz); otherwise the start.
+  // When running locally the Screens panel can open any screen, so any #screen link is allowed there.
+  const [idx, setIdx] = useState(() => {
+    const i = FLOW.findIndex((x) => x.id === window.location.hash.slice(1))
+    return i > 0 && (import.meta.env.DEV || reachable(i, saved.answers)) ? i : 0
+  })
+  const [answers, setAnswers] = useState(saved.answers)
   const [panel, setPanel] = useState(false)
+  const [sending, setSending] = useState(false)
   const timer = useRef(null)
-  const trail = useRef([]) // screens visited, so Back retraces the route taken
+  // screens visited, so Back retraces the route taken. After a refresh it is rebuilt from the route itself,
+  // so a stale or edited saved trail can never lead off the route
+  const trail = useRef((() => { const r = routeOf(saved.answers), at = r.indexOf(idx); return at > 0 ? r.slice(0, at) : [] })())
+  const sendingRef = useRef(false) // the contact is being sent: no more moving between screens
   const backRef = useRef(null) // a screen with its own steps (Q3 slide) steps back through them first
   const s = FLOW[idx]
 
   const go = (i, back) => {
+    if (sendingRef.current) return
     clearTimeout(timer.current)
     if (!back) trail.current.push(idx)
     setPanel(false)
@@ -548,7 +548,11 @@ export default function Quiz() {
   const next = () => go(nextIdx(idx, answers))
   const goBack = () => {
     if (backRef.current) return backRef.current()
-    go(trail.current.length ? trail.current.pop() : idx - 1, true)
+    if (trail.current.length) return go(trail.current.pop(), true)
+    // no history (e.g. a screen opened from the Screens panel): the screen before this one on the visitor's route
+    const route = routeOf(answers)
+    const at = route.indexOf(idx)
+    go(at > 0 ? route[at - 1] : idx - 1, true)
   }
   const pick = (key) => {
     if (s.multi) {
@@ -556,12 +560,67 @@ export default function Quiz() {
       setAnswers({ ...answers, [s.id]: cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key] })
       return
     }
-    const now = { ...answers, [s.id]: key }
+    // answers from a path the visitor has left (a changed Question 2, Q3/Q4 or Calculator Q6) are dropped
+    const now = onRoute({ ...answers, [s.id]: key })
     setAnswers(now)
     clearTimeout(timer.current)
     timer.current = setTimeout(() => go(nextIdx(idx, now)), 420)
   }
   useEffect(() => () => clearTimeout(timer.current), [])
+
+  // keep the answers and the Back trail for this tab, so a refresh carries on where the visitor was
+  const done = useRef(false)
+  const answersRef = useRef(answers)
+  answersRef.current = answers
+  useEffect(() => { if (!done.current) saveProgress(answers, trail.current) }, [answers, idx])
+
+  // coming back to this page from the result with the browser's Back (page kept in memory): the form works again
+  useEffect(() => {
+    const on = (e) => {
+      if (!e.persisted) return
+      sendingRef.current = false
+      setSending(false)
+      done.current = false
+      saveProgress(answersRef.current, trail.current) // cleared on submit; saved again so a refresh keeps it
+    }
+    window.addEventListener('pageshow', on)
+    return () => window.removeEventListener('pageshow', on)
+  }, [])
+
+  /* the email form: the result goes in the link (/result?r=CODE, no name or email in it); the contact goes to
+     SUBMIT_URL. The visitor always lands on their result, even if that call fails or is slow. */
+  const submit = async ({ email, first }) => {
+    if (sendingRef.current) return
+    const final = onRoute(answers)
+    const code = encode(final)
+    if (!code) {
+      // not every question on their route is answered (e.g. /quiz#calculating opened directly): back to the first gap
+      const route = routeOf(final)
+      const gap = route.find((j) => FLOW[j].type === 'question' && !answered(FLOW[j], final[FLOW[j].id])) ?? 0
+      trail.current = route.slice(0, Math.max(0, route.indexOf(gap))) // Back from there walks the route, not to here
+      go(gap, true)
+      return
+    }
+    sendingRef.current = true
+    setSending(true)
+    try { sessionStorage.setItem('bld-quiz-answers', JSON.stringify(final)) } catch { /* storage blocked: the code in the link is enough */ }
+    // keepalive lets the request finish even after the page moves on, so it is not cancelled after the wait;
+    // the wait only caps how long the visitor sits on this screen
+    const sent = fetch(SUBMIT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, first, code }),
+      keepalive: true,
+    }).then((r) => {
+      if (!r.ok && import.meta.env.DEV) console.warn(`[quiz] ${SUBMIT_URL} answered ${r.status}`)
+    }, (err) => {
+      if (import.meta.env.DEV) console.warn(`[quiz] ${SUBMIT_URL} failed`, err?.message)
+    })
+    await Promise.race([sent, new Promise((ok) => setTimeout(ok, SUBMIT_WAIT_MS))])
+    done.current = true
+    clearProgress() // a retake starts fresh
+    window.location.assign(`/result?r=${code}`)
+  }
 
   const route = routeOf(answers)
   const step = route.indexOf(idx)
@@ -588,7 +647,7 @@ export default function Quiz() {
         {s.type === 'open' && <Open {...props} value={answers[s.id]} onText={(v) => setAnswers({ ...answers, [s.id]: v })} />}
         {s.type === 'slide' && <Slide {...props} answers={answers} backRef={backRef} cta={ctaLabel(idx, answers)} />}
         {s.type === 'calcIntro' && <CalcIntro {...props} />}
-        {s.type === 'capture' && <Capture {...props} answers={answers} />}
+        {s.type === 'capture' && <Capture {...props} onSubmit={submit} sending={sending} />}
       </main>
 
       {/* the Screens list is a review tool: shown when running locally (npm run dev), left out of the live build */}
