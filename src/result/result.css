@@ -1293,3 +1293,8 @@
 /* the logo bar section keeps its own room underneath; the "[X] clients" row after it then needs no extra top room */
 .rs-roster { padding-bottom: var(--rs-pad); }
 .rs-roster + .rs-scale { padding-top: 0; }
+/* the logo bar's single row is ~710px wide with six columns: stack it below 761px, not only on phones */
+@media (min-width: 641px) and (max-width: 760px) {
+  .rs-roster__bar { --tile: 52px; flex-direction: column; gap: 18px; }
+  .rs-roster__arrow { rotate: 90deg; }
+}

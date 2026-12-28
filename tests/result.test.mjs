@@ -62,7 +62,7 @@ for (const r of results.values()) {
       assert.equal(t.nearMiss, fill(NEAR_MISS[r.nearMiss], r))
       assert.equal(t.loop, WORKSHOP_LOOP[r.focusArea])
       assert.equal(t.focusIndex, r.focusArea - 1)
-      assert.equal(t.watch, null)
+      assert.equal(t.watch, null) // every reachable result has a focus area
       assert.equal(t.roster.count, r.clientCount)
       assert.equal(t.roster.crossed, r.crossedTiles)
       assert.equal(t.stats.length, 3)

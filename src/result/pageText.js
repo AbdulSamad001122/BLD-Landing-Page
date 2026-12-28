@@ -56,6 +56,6 @@ export function pageText(r, on = SHOW_COPY_BLOCKS) {
     focusLead: focus ? FOCUS_LEAD : null,
     focus: focus ? { name: `${sentence(FOCUS_AREA[focus].name)}.`, text: FOCUS_AREA[focus].text } : null,
     loop: focus ? WORKSHOP_LOOP[focus] : null,
-    watch: on ? null : m.watch,
+    watch: on && focus ? null : m.watch, // no focus area (cannot happen from the quiz): keep Jill's line
   }
 }
