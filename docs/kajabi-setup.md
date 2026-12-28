@@ -64,7 +64,7 @@ A second, independent pass checked every claim below against the same sources.
 | Proposals Avoided | `44` |
 | Price Line | copy text, or empty for "Rarely" |
 | Near Miss Story | copy text (with [LOGO_BAR] filled in) |
-| Focus Area | `ATTRACT: <text>` / `CLOSE: …` / `REPEAT: …` |
+| Focus Area | `ATTRACT. <text>` / `CLOSE. …` / `REPEAT. …` (the doc's punctuation) |
 | Workshop Loop | copy text |
 | *(title in `KAJABI_FIELD_RESULT_CODE`)* | the result code, e.g. `1ABAB…` |
 | *(title in `KAJABI_FIELD_RESULT_URL`)* | `https://biglogodeals.vercel.app/result?r=<code>` |

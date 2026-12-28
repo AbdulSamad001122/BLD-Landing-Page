@@ -271,7 +271,8 @@ function Capture({ s, onSubmit, sending }) {
         {s.fields.map((f) => (
           <label key={f.name} className="v2-field">
             <span>{f.label}</span>
-            <input type={f.type} name={f.name} required={f.required} autoComplete={f.type === 'email' ? 'email' : 'given-name'} />
+            <input type={f.type} name={f.name} required={f.required} autoComplete={f.type === 'email' ? 'email' : 'given-name'}
+              {...(f.type === 'email' ? { pattern: EMAIL_PATTERN, maxLength: 254 } : { maxLength: 80 })} />
           </label>
         ))}
         <Btn type="submit" wide disabled={sending}>Submit</Btn>
@@ -514,6 +515,9 @@ function clearProgress() {
 /* where the email form sends the contact (a Vercel function that passes it on to Kajabi), and how long the
    visitor waits for it before going to their result anyway */
 const SUBMIT_URL = '/api/quiz-submit'
+/* the same rule api/quiz-submit.js checks (validEmail), so the browser stops an address the server would refuse
+   (e.g. no dot in the domain) instead of the contact being dropped silently */
+const EMAIL_PATTERN = '[^\\s@<>\\(\\)",;:\\\\]+@[^\\s@<>\\(\\)",;:\\\\]+\\.[A-Za-z0-9\\-]{2,}'
 const SUBMIT_WAIT_MS = 2500
 
 export default function Quiz() {
@@ -567,6 +571,8 @@ export default function Quiz() {
     timer.current = setTimeout(() => go(nextIdx(idx, now)), 420)
   }
   useEffect(() => () => clearTimeout(timer.current), [])
+  // the #screen in the address always names the screen shown (e.g. an old #calculating that could not be restored)
+  useEffect(() => { if (window.location.hash.slice(1) !== FLOW[idx].id) window.history.replaceState(null, '', idx ? `#${FLOW[idx].id}` : window.location.pathname) }, [])
 
   // keep the answers and the Back trail for this tab, so a refresh carries on where the visitor was
   const done = useRef(false)

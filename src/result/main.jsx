@@ -20,8 +20,10 @@ function savedAnswers() {
 
 /** the answers to show: the link's code first, then this tab's quiz answers; null if neither gives a result */
 function findAnswers() {
-  const fromLink = decode(new URLSearchParams(location.search).get('r'))
+  const params = new URLSearchParams(location.search)
+  const fromLink = decode(params.get('r'))
   if (fromLink && computeResult(fromLink)) return fromLink
+  if (params.has('r')) return null // a link with a broken code: don't show this tab's saved result under it
   const saved = savedAnswers()
   if (saved && computeResult(saved)) return saved
   return null

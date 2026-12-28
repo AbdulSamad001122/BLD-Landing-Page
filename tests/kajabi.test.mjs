@@ -116,7 +116,7 @@ await test('happy path: token once, every mapped field with the right value, tag
   assert.equal(v('Proposals Avoided'), '44')
   assert.equal(v('Price Line'), PRICE_LINE[1])
   assert.equal(v('Near Miss Story'), NEAR_MISS[3])
-  assert.equal(v('Focus Area'), `ATTRACT: ${FOCUS_AREA[1].text}`)
+  assert.equal(v('Focus Area'), `ATTRACT. ${FOCUS_AREA[1].text}`)
   assert.equal(v('Workshop Loop'), WORKSHOP_LOOP[1])
   assert.equal(v('Result Code'), EX1)
   assert.equal(v('Results Link'), `https://biglogodeals.vercel.app/result?r=${EX1}`)
@@ -144,7 +144,7 @@ await test('token, site and field handles are reused across calls; segment C get
   assert.equal(a.name, 'Friend') // no first name sent
   assert.equal(a[HANDLE['Price Line']], '') // "Rarely" → empty, clears an old value
   assert.equal(a[HANDLE['Near Miss Story']], NEAR_MISS[7].replace('[LOGO_BAR]', 'a recognizable national brand'))
-  assert.equal(a[HANDLE['Focus Area']], `ATTRACT: ${FOCUS_AREA[1].text}`)
+  assert.equal(a[HANDLE['Focus Area']], `ATTRACT. ${FOCUS_AREA[1].text}`)
 })
 
 await test("TEXT_FORMAT 'name' sends block names", async () => {
@@ -331,12 +331,12 @@ await test('origin rejected (403) for other sites and missing Origin/Referer', a
   assert.equal(viaReferer.statusCode, 400)
 })
 
-await test('rate limit: 6th request from one IP within a minute gets 429', async () => {
+await test('rate limit: 21st request from one IP within a minute gets 429', async () => {
   const codes = []
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 21; i++) {
     const r = res(); await handler(req({ ip: '9.9.9.9', body: { email: 'bad' } }), r); codes.push(r.statusCode)
   }
-  assert.deepEqual(codes, [400, 400, 400, 400, 400, 429])
+  assert.deepEqual(codes, [...Array(20).fill(400), 429])
   const other = res(); await handler(req({ ip: '9.9.9.8', body: { email: 'bad' } }), other)
   assert.equal(other.statusCode, 400)
 })

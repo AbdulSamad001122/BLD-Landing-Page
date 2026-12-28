@@ -48,7 +48,7 @@ export const FIELDS = {
   'Price Line': ({ r }) => (r.priceLine ? text(fill(PRICE_LINE[r.priceLine], r), `Price_Line ${r.priceLine}`) : ''),
   'Near Miss Story': ({ r }) => (r.nearMiss ? text(fill(NEAR_MISS[r.nearMiss], r), `Near_Miss ${r.nearMiss}`) : ''),
   'Focus Area': ({ r }) => (r.focusArea
-    ? text(`${FOCUS_AREA[r.focusArea].name}: ${fill(FOCUS_AREA[r.focusArea].text, r)}`, `Focus_Area ${r.focusArea} (${FOCUS[r.focusArea]})`)
+    ? text(`${FOCUS_AREA[r.focusArea].name}. ${fill(FOCUS_AREA[r.focusArea].text, r)}`, `Focus_Area ${r.focusArea} (${FOCUS[r.focusArea]})`)
     : ''),
   'Workshop Loop': ({ r }) => (r.workshopLoop ? text(fill(WORKSHOP_LOOP[r.workshopLoop], r), `Workshop_Loop ${r.workshopLoop}`) : ''),
   'env:KAJABI_FIELD_RESULT_CODE': ({ code }) => code,
@@ -62,7 +62,7 @@ const NAME_FALLBACK = 'Friend' // Kajabi's form submit requires a name; used onl
 
 const MAX_BODY = 2048
 const CALL_TIMEOUT_MS = 8000
-const RATE_LIMIT = 5 // requests per IP per window (best-effort: per warm instance only)
+const RATE_LIMIT = 20 // (shared office / event Wi-Fi sits behind one IP) requests per IP per window (best-effort: per warm instance only)
 const RATE_WINDOW_MS = 60_000
 const HANDLES_TTL_MS = 10 * 60_000
 const TOKEN_EARLY_MS = 60_000 // refresh the token this long before Kajabi says it expires
@@ -116,7 +116,10 @@ export default async function handler(req, res) {
 
   const clientId = process.env.KAJABI_CLIENT_ID
   const clientSecret = process.env.KAJABI_CLIENT_SECRET
-  if (!clientId || !clientSecret) return send(res, 503, 'not_configured')
+  if (!clientId || !clientSecret) {
+    console.error('[quiz-submit] KAJABI_CLIENT_ID / KAJABI_CLIENT_SECRET not set: contact not sent to Kajabi')
+    return send(res, 503, 'not_configured')
+  }
 
   try {
     await sync({ clientId, clientSecret, email, first, answers, r, code })
