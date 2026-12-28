@@ -9,39 +9,43 @@ serverless function, [api/quiz-submit.js](../api/quiz-submit.js)). The function 
 
 Sources: the official OpenAPI spec [developers.kajabi.com/openapi.yaml](https://developers.kajabi.com/openapi.yaml)
 (Kajabi API V1, spec version 1.2.0), the docs site [developers.kajabi.com](https://developers.kajabi.com/) and its
-[llms-full.txt](https://developers.kajabi.com/llms-full.txt).
+[llms-full.txt](https://developers.kajabi.com/llms-full.txt), and Kajabi's help articles
+[Using Kajabi's Public API](https://help.kajabi.com/en/articles/12696419-using-kajabi-s-public-api) and [Liquid objects in email marketing](https://help.kajabi.com/en/articles/12696110-how-to-create-and-use-liquid-objects-in-email-marketing).
+A second, independent pass checked every claim below against the same sources.
 
 **Confirmed in the official docs**
 
 | What | Detail |
 |---|---|
 | Base URL | `https://api.kajabi.com`, paths start with `/v1` |
-| Token | `POST /v1/oauth/token`, body `application/x-www-form-urlencoded`: `grant_type=client_credentials`, `client_id`, `client_secret`. The response has `access_token`, `refresh_token`, `token_type: "Bearer"` and `expires_in` (seconds). An auth failure returns 400/401 with `{ "error": "..." }`. (spec path `/v1/oauth/token`) |
-| Keys | Created in Kajabi Admin → Settings → Security → **User API Keys** ("Create User API Key", choose the user and permissions). Keys can be rotated or deleted. These are **not** the older API key/secret used for Zapier. |
+| Token | `POST /v1/oauth/token`, body `application/x-www-form-urlencoded`: `grant_type=client_credentials`, `client_id`, `client_secret`. The response has `access_token`, `refresh_token`, `token_type: "Bearer"` and `expires_in` (seconds). Tokens last **7 days** by default (help article); rotating or deleting the key kills them. An auth failure returns 400/401 with `{ "error": "..." }`. (spec path `/v1/oauth/token`) |
+| Keys | Kajabi → Settings → **Public API** (under Account). Only the **Owner or a Co-owner** can create, rotate or delete keys. Permissions start all selected and **cannot be changed later** (delete and recreate instead). Allow up to ~10 minutes after the API is switched on before testing. These are **not** the older API key/secret used for Zapier. |
+| Plan | "The Public API is included with the current Pro plan." Basic and Growth can buy the "Public API Beta Access" add-on ($25/month) through Support ([help article](https://help.kajabi.com/en/articles/12696419-using-kajabi-s-public-api)). |
 | Request format | JSON:API: `Content-Type: application/vnd.api+json`, `Authorization: Bearer <access_token>` |
 | Form submit | `POST /v1/forms/{id}/submit` with body `{ "data": { "type": "form_submissions", "attributes": { "name", "email", ... } } }`. `name` and `email` are **required**, and the email must be valid and deliverable. Returns 201. Side effects listed by Kajabi: double opt-in email if needed, subscribes the contact, **adds the form's tags, starts its sequences, fires its webhooks and automations**. [Submit form](https://developers.kajabi.com/api-reference/forms/submit-form) |
 | Custom fields in that body | These are keyed by the field's **handle** (`custom_1`, `custom_2`, …), **not by its title**. The spec lists `custom_N` under `form_submission_attributes` with the note "Support depends on custom fields of a site". |
-| Title → handle | `GET /v1/custom_fields?filter[site_id]=…` returns `{ handle: "custom_1", title: "Favorite Song", type, required }` for each field. [List custom fields](https://developers.kajabi.com/api-reference/custom-fields/list-custom-fields) |
+| Title → handle | `GET /v1/custom_fields?filter[site_id]=…` returns `{ handle: "custom_1", title: "Favorite Song", type, required, archived }` for each field (handles run custom_1 … custom_150). The function ignores **archived** fields, so an old field with the same title can't steal the value. [List custom fields](https://developers.kajabi.com/api-reference/custom-fields/list-custom-fields) |
 | Site id | `GET /v1/forms/{id}` → `data.relationships.site.data.id` |
-| Contact id after submit | The submit response does **not** include the contact. Use `GET /v1/contacts?filter[site_id]=…&filter[email_contains]=…`. Other filters such as `filter[search]` (fuzzy) also exist. |
+| Contact id after submit | The submit response does **not** include the contact, and there is **no exact-email filter** and no upsert. Use `GET /v1/contacts?filter[site_id]=…&filter[email_contains]=…` and pick the exact (case-insensitive) match; the function pages through up to 300 results. `POST /v1/contacts` would create a contact but does not fire the form's automations, so submit → look up → PATCH is the right order. |
 | Update contact | `PATCH /v1/contacts/{id}` with `{ "data": { "type": "contacts", "id": "…", "attributes": { "custom_N": "…" } } }` ("See custom_fields endpoint to discover attributes for using custom fields attributes") |
 | Add tag | `POST /v1/contacts/{contact_id}/relationships/tags` with `{ "data": [{ "type": "contact_tags", "id": "<TAG_ID>" }] }`. The tag must already exist. Tag ids come from `GET /v1/contact_tags?filter[name_cont]=…`. |
 | Errors | JSON:API `{ "errors": [{ "status", "title", "detail", "source": { "pointer" } }] }`, with 400/401/403/404/422 |
 
 **Not confirmed / assumptions**
 
-- **Rate limits:** Kajabi publishes no numbers. The function retries once on 429 and 5xx (it honours `Retry-After` up to 3 s) and makes about 5 calls per quiz once its cache is warm.
-- **Plan:** third-party pricing pages say the Public API is included in the current **Pro** plan, and that a legacy Pro plan may need a $25/month add-on. This is not on developers.kajabi.com, so check it in Burhan's Kajabi admin (a **User API Keys** section has to exist there).
-- **Custom fields may be dropped by form submit.** One developer reported (GitHub, not Kajabi) that `custom_N` values sent to `/forms/{id}/submit` were silently discarded, and that a field only saves when it is **added to that form**. That is why the function also writes the same values with `PATCH /v1/contacts/{id}` right after the submit. Check this in the test send (section 5).
-- **Token lifetime:** not documented. The function uses `expires_in` from the response (default 1 h if it is missing) and renews 60 s early.
+- **Rate limits:** Kajabi says it "enforces rate limits" but publishes no numbers or headers (ask Support). The function retries once on 429 (honouring `Retry-After` up to 3 s) and makes about 5 calls per quiz once its cache is warm.
+- **Key permissions:** no per-endpoint scope list is documented. Keep the defaults (all selected) unless Kajabi Support says otherwise.
+- **Custom fields may be dropped by form submit.** One developer reported (GitHub, not Kajabi) that `custom_N` values sent to `/forms/{id}/submit` were silently discarded, and that a field only saves when it is **added to that form**. That is why the function also writes the same values with `PATCH /v1/contacts/{id}` right after the submit. Kajabi's own help also says a custom field is created by adding it to a form. Check this in the test send (section 5). (`GET /v1/forms/{id}?include=fields` lists the fields attached to the form.)
+- **Token lifetime:** the function uses `expires_in` from the response (1 h if it is ever missing) and renews 60 s early.
 - **Contact timing:** the contact is assumed to be searchable a moment after the submit. The function looks for it up to 3 times, about 1 s apart.
 
 ## 2. How the function behaves
 
-1. Accepts POST only (otherwise 405). The `Origin` (or `Referer`) host must be `biglogodeals.vercel.app`, a preview `biglogodeals-*.vercel.app`, `localhost`, this deployment's own `VERCEL_URL` / `VERCEL_BRANCH_URL`, or a host listed in `KAJABI_ALLOWED_HOSTS` (otherwise 403). Limit: **5 requests per IP per minute** (otherwise 429). The JSON body may be at most 2 KB (otherwise 413).
+1. Accepts POST only (otherwise 405). The `Origin` (or `Referer`) host must be exactly `biglogodeals.vercel.app`, `localhost`, this deployment's own `VERCEL_URL` / `VERCEL_BRANCH_URL` (Vercel system env vars, on by default, so a preview accepts its own pages), or a host listed in `KAJABI_ALLOWED_HOSTS` (otherwise 403). There is deliberately **no `biglogodeals-*.vercel.app` wildcard**: anyone can create a Vercel project called "biglogodeals-something". Only `application/json` or `text/plain` bodies (otherwise 415). Limit: **5 requests per IP per minute** (otherwise 429). The JSON body may be at most 2 KB (otherwise 413).
 2. Validates `email` (sane format, ≤ 254 characters) and `code` (`decode(code)` must work). Both give 400 if wrong. `first` is optional, trimmed and cut to 80 characters. If it is missing, Kajabi gets the name "Friend", because Kajabi requires a name.
 3. Recomputes everything with `computeResult(decode(code))`. Numbers from the browser are never used.
-4. Kajabi: token (cached) → form → site id (cached) → custom-field handles by title (cached 10 min) → **form submit** with name, email and fields → find the contact by exact email → **PATCH** the same fields → add the **Segment tag last**.
+4. Kajabi: token (cached; concurrent requests share one token request) → form → site id (cached) → custom-field handles by title (cached 10 min) → **form submit** with name, email and fields → find the contact by exact email → **PATCH** the same fields → add the **Segment tag last**.
+   Each call has an 8 s timeout and one retry on 429. Calls other than the submit are also retried once on 5xx. **The form submit is never retried on 5xx or on a timeout**, because Kajabi may already have processed it and a second submit would fire its automations twice.
 5. Answers `{ ok: true }` or `{ ok: false, error: "<code>" }` (`not_configured`, `invalid_email`, `invalid_code`, `forbidden_origin`, `rate_limited`, `kajabi_submit`, `kajabi_contact`, …). Kajabi's error bodies are never passed back.
 6. Logs contain only the step and the HTTP status. They never contain the email, name, token or Kajabi bodies.
 
@@ -77,8 +81,8 @@ After adding them, **redeploy**, because env vars only apply to new deployments.
 
 | Name | Required | What it is |
 |---|---|---|
-| `KAJABI_CLIENT_ID` | yes | from Kajabi User API Keys |
-| `KAJABI_CLIENT_SECRET` | yes | from Kajabi User API Keys (mark as Sensitive) |
+| `KAJABI_CLIENT_ID` | yes | from Kajabi Settings → Public API |
+| `KAJABI_CLIENT_SECRET` | yes | from Kajabi Settings → Public API (mark as Sensitive) |
 | `KAJABI_FORM_ID` | no | defaults to `2149822428` (Quiz Takers Form) |
 | `KAJABI_FIELD_RESULT_CODE` | when Burhan has made the field | exact **title** of the result-code custom field |
 | `KAJABI_FIELD_RESULT_URL` | optional | exact title of a "Results Link" field, if Burhan prefers a full-URL field |
@@ -88,14 +92,17 @@ After adding them, **redeploy**, because env vars only apply to new deployments.
 | `KAJABI_TEXT_FORMAT` | no | `full` (default) or `name` |
 | `KAJABI_ALLOWED_HOSTS` | no | extra allowed hosts, comma-separated (e.g. a future custom domain) |
 
+Also keep **"Automatically expose System Environment Variables"** switched on (Vercel default), so previews accept
+their own `VERCEL_URL`.
+
 Until `KAJABI_CLIENT_ID` and `KAJABI_CLIENT_SECRET` are set, the endpoint answers `503 not_configured`. The quiz
 ignores that and the result page works normally.
 
 ## 4. What Burhan needs to do in Kajabi
 
-1. **API access:** confirm the plan includes the Public API, then create a **User API Key** (Settings → Security →
-   User API Keys). Permissions needed: forms (read + submit), custom fields (read), contacts (read + update),
-   contact tags (read + add to contact). Give the id and secret to Alefiya directly for Vercel.
+1. **API access:** confirm the plan includes the Public API (current Pro, or the $25/month add-on). As Owner or Co-owner, create a key in
+   Settings → **Public API**. Keep all permissions selected (they can't be edited afterwards). It covers forms (read + submit),
+   custom fields (read), contacts (read + update), and adding tags to contacts. Give the client id and secret to Alefiya directly for Vercel.
 2. **Custom fields:** the 11 existing titles must stay **exactly** as listed above (upper/lower case does not matter, spaces and wording do). Add
    one more, e.g. **"Result Code"** (or "Results Link" if he would rather store the whole URL), and tell us its exact title.
    **Add every one of these fields to the "Quiz Takers Form"** (Kajabi reportedly only saves fields that are attached to the form).
@@ -109,14 +116,12 @@ ignores that and the result page works normally.
 
 ### The per-person link in emails
 
-Kajabi merge tags for custom fields use the field's handle: `{{ contact.custom_N }}`, where N is that field's number
-(Kajabi shows the exact merge tag in the email editor's personalization menu, so use what it shows there).
+Kajabi inserts a custom field into an email as a Liquid object named after its handle: **`{{custom_N}}`** (no
+`contact.` prefix), where N is that field's number ([Kajabi help](https://help.kajabi.com/en/articles/12696110-how-to-create-and-use-liquid-objects-in-email-marketing)). It "only fills in for contacts who've
+submitted an answer", which every quiz taker has. Pick it from the email editor's **Personalize** menu so the number is right.
 
-- If the field stores the **code**: `https://biglogodeals.vercel.app/result?r={{ contact.custom_N }}`
-- If the field stores the **full URL**: use `{{ contact.custom_N }}` as the button link.
-
-*(The `{{ contact.custom_N }}` form is from Kajabi's help-centre convention and was not confirmed against official docs
-for this account. Use whatever the editor's personalization menu inserts.)*
+- If the field stores the **code**: `https://biglogodeals.vercel.app/result?r={{custom_N}}`
+- If the field stores the **full URL**: use `{{custom_N}}` as the button link.
 
 ## 5. Test before launch
 

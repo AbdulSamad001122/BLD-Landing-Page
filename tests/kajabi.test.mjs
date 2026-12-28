@@ -216,18 +216,90 @@ await test('503 not_configured without credentials, and no Kajabi call', async (
   assert.equal(calls.length, 0)
 })
 
-await test('Kajabi 500 on submit: retried once, then { ok:false } without Kajabi’s body', async () => {
-  script['POST /v1/forms/2149822428/submit'] = [500, 503]
+await test('Kajabi 500 on submit: NOT retried (no double automations), { ok:false } without Kajabi’s body', async () => {
+  script['POST /v1/forms/2149822428/submit'] = [500]
   const r = await run({ body: { email: EMAIL, code: EX1 } })
   assert.equal(r.statusCode, 502); assert.deepEqual(r.payload, { ok: false, error: 'kajabi_submit' })
-  assert.equal(only('POST /v1/forms/2149822428/submit').length, 2)
+  assert.equal(only('POST /v1/forms/2149822428/submit').length, 1)
   assert.equal(only('PATCH /v1/contacts/901').length, 0)
 })
 
-await test('Kajabi 500 then 201: the retry succeeds', async () => {
-  script['POST /v1/forms/2149822428/submit'] = [500]
+await test('429 on submit is retried once and succeeds', async () => {
+  script['POST /v1/forms/2149822428/submit'] = [429]
   const r = await run({ body: { email: EMAIL, code: EX1 } })
   assert.equal(r.statusCode, 200); assert.equal(only('POST /v1/forms/2149822428/submit').length, 2)
+})
+
+await test('Kajabi 500 on other calls: retried once, then { ok:false }', async () => {
+  script['PATCH /v1/contacts/901'] = [502]
+  const ok = await run({ body: { email: EMAIL, code: EX1 } })
+  assert.equal(ok.statusCode, 200); assert.equal(only('PATCH /v1/contacts/901').length, 2)
+  fresh()
+  script['GET /v1/custom_fields'] = [500, 503]
+  const bad = await run({ body: { email: EMAIL, code: EX1 } })
+  assert.equal(bad.statusCode, 502); assert.deepEqual(bad.payload, { ok: false, error: 'kajabi_fields' })
+  assert.equal(only('GET /v1/custom_fields').length, 2)
+  assert.equal(only('POST /v1/forms/2149822428/submit').length, 0)
+})
+
+await test('concurrent cold requests share one token request', async () => {
+  const rs = await Promise.all(Array.from({ length: 5 }, () => run({ body: { email: EMAIL, code: EX1 } })))
+  assert.ok(rs.every((r) => r.statusCode === 200))
+  assert.equal(only('POST /v1/oauth/token').length, 1)
+})
+
+await test('archived custom fields are ignored; contact found on a later page', async () => {
+  const realFetch = globalThis.fetch
+  globalThis.fetch = async (url, init) => {
+    const u = new URL(url)
+    if (u.pathname === '/v1/custom_fields') {
+      calls.push({ key: 'GET /v1/custom_fields' })
+      return json(200, { data: [
+        { attributes: { handle: 'custom_99', title: 'Clients Replaced', archived: true } },
+        ...FIELD_TITLES.map((t) => ({ attributes: { handle: HANDLE[t], title: t, archived: false } })),
+        { attributes: { handle: 'custom_98', title: 'Annual Roster', archived: true } },
+      ], meta: { total_pages: 1 } })
+    }
+    if (u.pathname === '/v1/contacts' && init.method === 'GET') {
+      calls.push({ key: 'GET /v1/contacts', url: u })
+      const page = Number(u.searchParams.get('page[number]'))
+      const filler = Array.from({ length: 100 }, (_, i) => ({ id: String(i), attributes: { email: 'x' + i + EMAIL } }))
+      return json(200, { data: page === 1 ? filler : [{ id: '901', attributes: { email: EMAIL } }], meta: { total_pages: 2 } })
+    }
+    return realFetch(url, init)
+  }
+  const r = await run({ body: { email: EMAIL, code: EX1 } })
+  globalThis.fetch = realFetch
+  assert.equal(r.statusCode, 200)
+  const a = JSON.parse(only('POST /v1/forms/2149822428/submit')[0].body).data.attributes
+  assert.equal(a.custom_99, undefined); assert.equal(a.custom_98, undefined)
+  assert.equal(a[HANDLE['Clients Replaced']], '11'); assert.equal(a[HANDLE['Annual Roster']], '$90,000')
+  assert.equal(only('GET /v1/contacts').length, 2)
+  assert.equal(only('PATCH /v1/contacts/901').length, 1)
+})
+
+await test('name: cut at 80 characters without splitting an emoji; multibyte stream chunks decode whole', async () => {
+  const long = 'a'.repeat(79) + '😀😀'
+  await run({ body: { email: EMAIL, first: long, code: EX1 } })
+  const name = JSON.parse(only('POST /v1/forms/2149822428/submit')[0].body).data.attributes.name
+  assert.equal(name, 'a'.repeat(79) + '😀'); assert.ok(name.isWellFormed())
+  fresh()
+  const bytes = Buffer.from(JSON.stringify({ email: EMAIL, first: 'José', code: EX1 }))
+  const cut = bytes.indexOf(Buffer.from('é')) + 1 // split inside the two-byte é
+  const stream = req({ ip: freshIp(), body: undefined })
+  stream[Symbol.asyncIterator] = async function* () { yield bytes.subarray(0, cut); yield bytes.subarray(cut) }
+  const r = res(); await handler(stream, r)
+  assert.equal(r.statusCode, 200)
+  assert.equal(JSON.parse(only('POST /v1/forms/2149822428/submit')[0].body).data.attributes.name, 'José')
+})
+
+await test('415 for form-encoded or multipart bodies', async () => {
+  for (const type of ['application/x-www-form-urlencoded', 'multipart/form-data; boundary=x']) {
+    const r = await run({ body: { email: EMAIL, code: EX1 }, headers: { 'content-type': type } })
+    assert.equal(r.statusCode, 415, type); assert.equal(r.payload.error, 'unsupported_media_type')
+  }
+  assert.equal((await run({ body: { email: EMAIL, code: EX1 }, headers: { 'content-type': 'application/json; charset=utf-8' } })).statusCode, 200)
+  assert.equal((await run({ body: JSON.stringify({ email: EMAIL, code: EX1 }), headers: { 'content-type': 'text/plain;charset=UTF-8' } })).statusCode, 200)
 })
 
 await test('expired token (401) is refreshed once', async () => {
@@ -239,14 +311,22 @@ await test('expired token (401) is refreshed once', async () => {
 })
 
 await test('origin rejected (403) for other sites and missing Origin/Referer', async () => {
-  for (const origin of ['https://evil.example', 'https://biglogodeals.vercel.app.evil.example', 'https://someone-else.vercel.app', null]) {
+  for (const origin of ['https://evil.example', 'https://biglogodeals.vercel.app.evil.example', 'https://someone-else.vercel.app',
+    'https://biglogodeals-attacker.vercel.app', 'https://biglogodeals.vercel.app@evil.example', null]) {
     const r = await run({ origin, body: { email: EMAIL, code: EX1 } })
     assert.equal(r.statusCode, 403, String(origin)); assert.deepEqual(r.payload, { ok: false, error: 'forbidden_origin' })
   }
   assert.equal(calls.length, 0)
-  for (const origin of ['http://localhost:5180', 'https://biglogodeals-git-wt-kajabi-api-nomads.vercel.app', 'https://biglogodeals-abc123-nomads.vercel.app']) {
+  // previews: only this deployment's own hosts (Vercel system env) or listed extra hosts
+  process.env.VERCEL_URL = 'biglogodeals-abc123-nomads.vercel.app'
+  process.env.VERCEL_BRANCH_URL = 'biglogodeals-git-wt-kajabi-api-nomads.vercel.app'
+  process.env.KAJABI_ALLOWED_HOSTS = 'quiz.example.com, other.example.com'
+  for (const origin of ['http://localhost:5180', 'https://BIGLOGODEALS.vercel.app', 'https://biglogodeals-git-wt-kajabi-api-nomads.vercel.app',
+    'https://biglogodeals-abc123-nomads.vercel.app', 'https://quiz.example.com', 'https://other.example.com']) {
     assert.notEqual((await run({ origin, body: {} })).statusCode, 403, origin)
   }
+  assert.equal((await run({ origin: 'https://biglogodeals-zzz999-nomads.vercel.app', body: {} })).statusCode, 403)
+  for (const k of ['VERCEL_URL', 'VERCEL_BRANCH_URL', 'KAJABI_ALLOWED_HOSTS']) delete process.env[k]
   const viaReferer = await run({ origin: null, headers: { referer: 'https://biglogodeals.vercel.app/quiz' }, body: {} })
   assert.equal(viaReferer.statusCode, 400)
 })

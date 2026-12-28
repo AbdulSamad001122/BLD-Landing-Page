@@ -68,12 +68,14 @@ const HANDLES_TTL_MS = 10 * 60_000
 const TOKEN_EARLY_MS = 60_000 // refresh the token this long before Kajabi says it expires
 
 const LIVE_HOST = 'biglogodeals.vercel.app'
-const PREVIEW_HOST = /^biglogodeals-[a-z0-9-]+\.vercel\.app$/ // Vercel previews of this project
+// Previews are allowed by exact host only (VERCEL_URL / VERCEL_BRANCH_URL of the running deployment, or
+// KAJABI_ALLOWED_HOSTS): a pattern like biglogodeals-*.vercel.app would also match anyone's project named "biglogodeals-x".
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 /* ───────────────────────────── module state (per warm instance) ───────────────────────────── */
 
 let token = null // { value, expiresAt }
+let tokenPending = null // one shared token request while several cold requests arrive together
 let siteId = null
 let handles = null // { map: Map(lowerTitle → handle), at }
 const hits = new Map() // ip → [timestamps]
@@ -81,7 +83,7 @@ let backoffMs = 500
 
 /** test hooks: reset caches and make retries instant. Not used in production. */
 export const _test = {
-  reset() { token = null; siteId = null; handles = null; hits.clear() },
+  reset() { token = null; tokenPending = null; siteId = null; handles = null; hits.clear() },
   setBackoff(ms) { backoffMs = ms },
 }
 
@@ -105,7 +107,8 @@ export default async function handler(req, res) {
 
   const email = typeof body.email === 'string' ? body.email.trim() : ''
   if (!validEmail(email)) return send(res, 400, 'invalid_email')
-  const first = typeof body.first === 'string' ? body.first.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80) : ''
+  // cut by characters, not UTF-16 units, so an emoji is never split in half
+  const first = typeof body.first === 'string' ? Array.from(body.first.replace(/[\u0000-\u001f\u007f]/g, '').trim()).slice(0, 80).join('').trim() : ''
   const answers = decode(body.code)
   const r = answers && computeResult(answers)
   if (!r) return send(res, 400, 'invalid_code')
@@ -152,9 +155,10 @@ async function sync({ clientId, clientSecret, email, first, answers, r, code }) 
     custom[handle] = fn(ctx)
   }
 
+  // not retried on 5xx: Kajabi may have processed it before failing, and a second submit re-fires its automations
   await kajabi(auth, 'submit', 'POST', `/v1/forms/${encodeURIComponent(formId)}/submit`, {
     data: { type: 'form_submissions', attributes: { name: first || NAME_FALLBACK, email, ...custom } },
-  })
+  }, { retry5xx: false })
 
   const contactId = await findContact(auth, email)
   if (!contactId) throw fail('contact')
@@ -181,6 +185,7 @@ async function fieldHandles(auth) {
     const out = await kajabi(auth, 'fields', 'GET', `/v1/custom_fields?${q}`)
     for (const f of out?.data || []) {
       const t = f?.attributes?.title, h = f?.attributes?.handle
+      if (f?.attributes?.archived === true) continue // an archived field may share a live field's title
       if (typeof t === 'string' && typeof h === 'string') map.set(t.trim().toLowerCase(), h)
     }
     const total = out?.meta?.total_pages
@@ -190,23 +195,38 @@ async function fieldHandles(auth) {
   return map
 }
 
-/** the contact id for this exact email; the form submit may create the contact a moment later, so try 3 times */
+/**
+ * the contact id for this exact email. Kajabi has no exact-email filter, only email_contains, so other contacts
+ * whose email contains this one can come back too: page through up to 3 × 100. The form submit may create the
+ * contact a moment later, so the whole search is tried 3 times.
+ */
 async function findContact(auth, email) {
   const want = email.toLowerCase()
   for (let i = 0; i < 3; i++) {
     if (i) await sleep(backoffMs * 2)
-    const q = `filter[site_id]=${encodeURIComponent(siteId)}&filter[email_contains]=${encodeURIComponent(email)}&page[size]=25`
-    const out = await kajabi(auth, 'contact', 'GET', `/v1/contacts?${q}`)
-    const hit = (out?.data || []).find((c) => String(c?.attributes?.email || '').toLowerCase() === want)
-    if (hit?.id) return hit.id
+    for (let page = 1; page <= 3; page++) {
+      const q = `filter[site_id]=${encodeURIComponent(siteId)}&filter[email_contains]=${encodeURIComponent(email)}&page[number]=${page}&page[size]=100`
+      const out = await kajabi(auth, 'contact', 'GET', `/v1/contacts?${q}`)
+      const list = out?.data || []
+      const hit = list.find((c) => String(c?.attributes?.email || '').toLowerCase() === want)
+      if (hit?.id) return hit.id
+      const total = out?.meta?.total_pages
+      if (list.length < 100 || !total || page >= total) break
+    }
   }
   return null
 }
 
 /* ───────────────────────────── HTTP plumbing ───────────────────────────── */
 
-async function getToken({ clientId, clientSecret }, force = false) {
+async function getToken(auth, force = false) {
   if (!force && token && Date.now() < token.expiresAt) return token.value
+  // concurrent requests share one token request instead of each fetching (and possibly invalidating) their own
+  if (!tokenPending) tokenPending = fetchToken(auth).finally(() => { tokenPending = null })
+  return tokenPending
+}
+
+async function fetchToken({ clientId, clientSecret }) {
   const res = await call('POST', `${API}/v1/oauth/token`, {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
     body: new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret }).toString(),
@@ -219,7 +239,7 @@ async function getToken({ clientId, clientSecret }, force = false) {
 }
 
 /** one authenticated JSON:API call; a 401 refreshes the token once */
-async function kajabi(auth, step, method, path, body) {
+async function kajabi(auth, step, method, path, body, { retry5xx = true } = {}) {
   for (let attempt = 0; attempt < 2; attempt++) {
     const bearer = await getToken(auth, attempt > 0)
     const res = await call(method, `${API}${path}`, {
@@ -229,8 +249,8 @@ async function kajabi(auth, step, method, path, body) {
         ...(body ? { 'Content-Type': 'application/vnd.api+json' } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
-    }, step)
-    if (res.status === 401 && attempt === 0) { token = null; continue }
+    }, step, retry5xx)
+    if (res.status === 401 && attempt === 0) { if (token?.value === bearer) token = null; continue }
     if (!res.ok) throw fail(step, res.status)
     if (res.status === 204) return null
     return res.json().catch(() => null)
@@ -238,8 +258,11 @@ async function kajabi(auth, step, method, path, body) {
   throw fail(step, 401)
 }
 
-/** fetch with a timeout and one retry on 429 / 5xx (never on a timeout, so a slow submit is not sent twice) */
-async function call(method, url, init, step) {
+/**
+ * fetch with a timeout and one retry on 429 (Kajabi refused it, so nothing happened) and, unless retry5xx is false,
+ * on 5xx. Never retried on a timeout, so a slow submit is not sent twice.
+ */
+async function call(method, url, init, step, retry5xx = true) {
   for (let attempt = 0; ; attempt++) {
     let res
     try {
@@ -247,7 +270,7 @@ async function call(method, url, init, step) {
     } catch (e) {
       throw fail(step, 0, e?.name === 'TimeoutError' ? 'timeout' : 'network')
     }
-    if ((res.status === 429 || res.status >= 500) && attempt === 0) {
+    if ((res.status === 429 || (retry5xx && res.status >= 500)) && attempt === 0) {
       const after = Number(res.headers?.get?.('retry-after'))
       await sleep(after > 0 && after <= 3 ? after * 1000 : backoffMs)
       continue
@@ -274,7 +297,7 @@ function originAllowed(headers) {
   const host = hostOf(headers.origin) || hostOf(headers.referer)
   if (!host) return false
   const name = host.replace(/:\d+$/, '')
-  if (name === LIVE_HOST || PREVIEW_HOST.test(name) || LOCAL_HOSTS.has(name)) return true
+  if (name === LIVE_HOST || LOCAL_HOSTS.has(name)) return true
   // Vercel's own system env vars for this deployment, plus any extra hosts (e.g. a custom domain later)
   const extra = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, ...(process.env.KAJABI_ALLOWED_HOSTS || '').split(',')]
   return extra.some((h) => h && h.trim().toLowerCase() === name)
@@ -292,7 +315,10 @@ function rateOk(ip) {
   if (list.length >= RATE_LIMIT) { hits.set(ip, list); return false }
   list.push(now)
   hits.set(ip, list)
-  if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((t) => now - t < RATE_WINDOW_MS)) hits.delete(k)
+  if (hits.size > 5000) {
+    for (const [k, v] of hits) if (!v.some((t) => now - t < RATE_WINDOW_MS)) hits.delete(k)
+    if (hits.size > 10000) hits.clear() // flood of distinct IPs: drop the history rather than grow without bound
+  }
   return true
 }
 
@@ -304,16 +330,24 @@ function validEmail(e) {
 async function readBody(req) {
   const err = (status, code) => Object.assign(new Error(code), { status, code })
   if (Number(req.headers['content-length']) > MAX_BODY) throw err(413, 'body_too_large')
+  // JSON (or fetch's default text/plain) only; form-encoded / multipart bodies are refused. The real cross-site
+  // guard is the exact-host Origin check above, which a browser page cannot forge.
+  const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase()
+  if (type && type !== 'application/json' && type !== 'text/plain') throw err(415, 'unsupported_media_type')
 
   let raw
   let parsed
   try { parsed = req.body } catch { throw err(400, 'bad_json') } // Vercel's lazy parser throws on invalid JSON
   if (parsed === undefined || parsed === null) {
-    raw = ''
+    const parts = []
+    let size = 0
     for await (const chunk of req) {
-      raw += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8')
-      if (Buffer.byteLength(raw) > MAX_BODY) throw err(413, 'body_too_large')
+      const b = typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : Buffer.from(chunk)
+      size += b.length
+      if (size > MAX_BODY) throw err(413, 'body_too_large')
+      parts.push(b)
     }
+    raw = Buffer.concat(parts).toString('utf8') // decoded once, so a character split across chunks stays whole
   } else if (typeof parsed === 'string' || Buffer.isBuffer(parsed)) {
     raw = String(parsed)
   }
