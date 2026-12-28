@@ -84,19 +84,31 @@ After adding them, **redeploy**, because env vars only apply to new deployments.
 | `KAJABI_CLIENT_ID` | yes | from Kajabi Settings → Public API |
 | `KAJABI_CLIENT_SECRET` | yes | from Kajabi Settings → Public API (mark as Sensitive) |
 | `KAJABI_FORM_ID` | no | defaults to `2149822428` (Quiz Takers Form) |
-| `KAJABI_FIELD_RESULT_CODE` | when Burhan has made the field | exact **title** of the result-code custom field |
+| `KAJABI_FIELD_RESULT_CODE` | no | exact **title** of the result-code custom field; defaults to `Result Code` |
 | `KAJABI_FIELD_RESULT_URL` | optional | exact title of a "Results Link" field, if Burhan prefers a full-URL field |
-| `KAJABI_TAG_SEGMENT_A` | when the tags exist | numeric **tag id** of "Segment A" |
-| `KAJABI_TAG_SEGMENT_B` | 〃 | tag id of "Segment B" |
-| `KAJABI_TAG_SEGMENT_C` | 〃 | tag id of "Segment C" |
+| `KAJABI_TAG_SEGMENT_A` | when the tags exist | the Segment A tag: its numeric **tag id**, or its **exact name** as Burhan wrote it in the shared doc (looked up once, then cached) |
+| `KAJABI_TAG_SEGMENT_B` | 〃 | the same for Segment B |
+| `KAJABI_TAG_SEGMENT_C` | 〃 | the same for Segment C |
 | `KAJABI_TEXT_FORMAT` | no | `full` (default) or `name` |
 | `KAJABI_ALLOWED_HOSTS` | no | extra allowed hosts, comma-separated (e.g. a future custom domain) |
+| `KAJABI_DRY_RUN` | **never in production** | `1` = only read from Kajabi and answer with what would be sent |
 
 Also keep **"Automatically expose System Environment Variables"** switched on (Vercel default), so previews accept
 their own `VERCEL_URL`.
 
 Until `KAJABI_CLIENT_ID` and `KAJABI_CLIENT_SECRET` are set, the endpoint answers `503 not_configured`. The quiz
 ignores that and the result page works normally.
+
+If a segment tag is set by **name** and no Kajabi tag has exactly that name, the contact and its fields are still saved,
+no tag is added, and the log shows `KAJABI_TAG_SEGMENT_X: no Kajabi tag named "…"` (response `kajabi_tag_lookup`).
+Without the tag the results email does not fire, so fix the name and check with `node --env-file=.env tools/kajabi-check.mjs`.
+
+### Testing locally (no writes)
+
+`npm run dev` (or `vite preview` after a build) serves `/api/quiz-submit` on your computer with the `KAJABI_*` values
+from `.env`. It is a **dry run** by default: it reads the form, fields and tags from Kajabi and answers with the fields,
+handles, values and tag it would send, but creates or changes nothing. Only `KAJABI_LIVE_LOCAL=1` in `.env` makes a local
+run write for real; use that only for the agreed test send.
 
 ## 4. What Burhan needs to do in Kajabi
 
@@ -106,11 +118,11 @@ ignores that and the result page works normally.
 2. **Custom fields:** the 11 existing titles must stay **exactly** as listed above (upper/lower case does not matter, spaces and wording do). Add
    one more, e.g. **"Result Code"** (or "Results Link" if he would rather store the whole URL), and tell us its exact title.
    **Add every one of these fields to the "Quiz Takers Form"** (Kajabi reportedly only saves fields that are attached to the form).
-3. **Tags:** create **Segment A**, **Segment B**, **Segment C**, then send us their **tag ids**, not the names. The id is in the
-   URL when you open the tag in Kajabi, or we can look it up once the key works.
+3. **Tags:** create one tag per segment (A, B, C), named however Burhan likes, and write the **exact names** in the shared
+   doc. They go into `KAJABI_TAG_SEGMENT_A/B/C` as they are (or as tag ids; `tools/kajabi-check.mjs` lists every tag with its id).
 4. **Email timing (important):** the form submit fires the form's automations immediately, and our PATCH that
    guarantees the fields lands a second or two later. The segment tag is added **last**, after the fields are saved.
-   So the results email should be triggered by **"Tag added: Segment A/B/C"** (or have a short delay), not by
+   So the results email should be triggered by **"Tag added: <the segment tag>"** (or have a short delay), not by
    "form submitted". Otherwise the first email may go out with empty merge tags.
 5. Which text the fields should hold (full copy or block names) is still the client's call. It is one env var (`KAJABI_TEXT_FORMAT`).
 
