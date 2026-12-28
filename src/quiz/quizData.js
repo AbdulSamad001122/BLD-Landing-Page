@@ -538,6 +538,7 @@ export const SCREENS = [
       'We sent a quote and never heard back',
       'We went back & forth but the deal died',
       'We looked at what it would take, and passed',
+      'It went quiet', // 5th answer added on Yemi's go-ahead (Slack, 2026-12-09); triggers Near_Miss 1
     ),
   },
 
