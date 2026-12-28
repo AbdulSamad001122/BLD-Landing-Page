@@ -1,7 +1,8 @@
 /*
  * Read-only check of the Kajabi API key, run on your own computer:   node tools/kajabi-check.mjs
  *
- * Asks for the API key (client id) and secret with hidden typing, uses them only for this run, and never prints,
+ * Reads KAJABI_* from .env when there is one (otherwise asks for the API key (client id) and secret with hidden
+ * typing), uses them only for this run, and never prints,
  * logs or saves them. It only READS from Kajabi (no contact, form submission, field or tag is created or changed):
  *   1. the key and secret give a token
  *   2. the quiz form can be read (and which custom fields are attached to it)
@@ -13,6 +14,8 @@
  * are only proven by the real test send (docs/kajabi-setup.md).
  */
 import readline from 'node:readline'
+
+try { process.loadEnvFile() } catch { /* no .env: the key and secret are asked for below */ }
 
 const API = 'https://api.kajabi.com'
 const FORM_ID = process.env.KAJABI_FORM_ID || '2149822428'

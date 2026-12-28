@@ -101,7 +101,7 @@ ignores that and the result page works normally.
 
 If a segment tag is set by **name** and no Kajabi tag has exactly that name, the contact and its fields are still saved,
 no tag is added, and the log shows `KAJABI_TAG_SEGMENT_X: no Kajabi tag named "…"` (response `kajabi_tag_lookup`).
-Without the tag the results email does not fire, so fix the name and check with `node --env-file=.env tools/kajabi-check.mjs`.
+Without the tag the results email does not fire, so fix the name and check with `node tools/kajabi-check.mjs` (it reads `.env`).
 
 ### Testing locally (no writes)
 
@@ -118,6 +118,8 @@ run write for real; use that only for the agreed test send.
 2. **Custom fields:** the 11 existing titles must stay **exactly** as listed above (upper/lower case does not matter, spaces and wording do). Add
    one more, e.g. **"Result Code"** (or "Results Link" if he would rather store the whole URL), and tell us its exact title.
    **Add every one of these fields to the "Quiz Takers Form"** (Kajabi reportedly only saves fields that are attached to the form).
+   **Price Line, Near Miss Story, Focus Area and Workshop Loop hold up to ~460 characters of copy**, so they should be
+   multi-line (paragraph) fields, not single-line text, in case Kajabi caps single-line values.
 3. **Tags:** create one tag per segment (A, B, C), named however Burhan likes, and write the **exact names** in the shared
    doc. They go into `KAJABI_TAG_SEGMENT_A/B/C` as they are (or as tag ids; `tools/kajabi-check.mjs` lists every tag with its id).
 4. **Email timing (important):** the form submit fires the form's automations immediately, and our PATCH that
@@ -144,6 +146,8 @@ submitted an answer", which every quiz taker has. Pick it from the email editor'
    and the right **Segment** tag are on it, and nothing is duplicated.
 4. Check the results email in **Gmail and Outlook**: the merge tags are filled, and **clicking the link** opens
    `/result?r=…` showing the **same** result as at the end of the quiz (open it on a phone too).
+   Use at least one answer set with the **longest copy** (Near Miss 3, e.g. code `1A-BABCAACW`) and check the whole
+   text is stored, not cut off.
 5. Retake with the same address and different answers: the fields update, and Price Line is cleared for a "Rarely" answer.
    Note that a second Segment tag is **added**, not swapped, so the old segment tag stays.
 6. In Vercel → Logs for `/api/quiz-submit`, check there are no `kajabi_*` errors.

@@ -33,8 +33,11 @@ function localApi(mode) {
   const file = resolve(__dirname, 'api/quiz-submit.js')
   const use = (load) => async (req, res, next) => {
     if (req.url.split('?')[0] !== '/api/quiz-submit') return next()
-    Object.assign(process.env, env)
-    process.env.KAJABI_DRY_RUN = env.KAJABI_LIVE_LOCAL === '1' ? (env.KAJABI_DRY_RUN || '') : '1'
+    // LIVE_LOCAL / DRY_RUN are never copied into process.env from .env: loadEnv prefers process.env, so a copied
+    // KAJABI_LIVE_LOCAL=1 would survive removing it from .env and keep the local server writing until a full restart
+    const { KAJABI_LIVE_LOCAL: live, KAJABI_DRY_RUN: _dry, ...rest } = env
+    Object.assign(process.env, rest)
+    process.env.KAJABI_DRY_RUN = live === '1' ? '' : '1'
     res.status = (code) => { res.statusCode = code; return res }
     res.json = (body) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(body)); return res }
     try {

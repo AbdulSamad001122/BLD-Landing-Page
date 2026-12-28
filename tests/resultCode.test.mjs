@@ -36,4 +36,12 @@ for (const bad of [{}, null, undefined, { q2: 'A' }, { q2: 'D', calc1: 'A', calc
 for (const j of [undefined, null, 42, {}, [], '', ' ', '1', '2DBADCBCAE3', 'constructor', '__proto__', 'x'.repeat(10000), '1DBADCBCAE', '1DBADCBCAE33'])
   assert.equal(decode(j), null, String(j))
 
+// stray characters a mail client or linkifier may glue on are tolerated; the answers are unchanged
+{
+  const code = [...codes][123]
+  for (const v of [`${code}.`, `${code})`, `(${code})`, `${code}.,`, ` "${code}" `, `${code}/`, `<${code}>`])
+    assert.deepEqual(decode(v), decode(code), v)
+  assert.equal(decode(`${code}X`), null) // an extra code character is still refused
+}
+
 console.log(`ok: ${n} answer sets round-trip, ${codes.size} distinct codes, every single-character change refused`)

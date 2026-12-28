@@ -48,10 +48,19 @@ export function encode(answers) {
   return body + check(body)
 }
 
+/**
+ * a code as written in a link, tidied: upper case, and stray characters around it dropped (a mail client or linkifier
+ * can glue on a trailing "." or ")"). Safe because a code always starts with the VERSION digit and its check character
+ * is never "-", so nothing that belongs to the code is ever cut.
+ */
+export const canonical = (code) => (typeof code === 'string'
+  ? code.toUpperCase().replace(/^[^0-9A-Z]+/, '').replace(/[^0-9A-Z]+$/, '')
+  : '')
+
 /** the answers inside a code, or null if it is not a valid, complete code (the page then shows its no-result version) */
 export function decode(code) {
   if (typeof code !== 'string') return null
-  const c = code.trim().toUpperCase()
+  const c = canonical(code)
   if (c.length !== CODE_LENGTH || c[0] !== VERSION) return null
   const body = c.slice(0, -1)
   if (check(body) !== c[c.length - 1]) return null

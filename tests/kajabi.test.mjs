@@ -408,6 +408,24 @@ await test('KAJABI_DRY_RUN=1: reads only, nothing submitted/updated/tagged; repo
   } finally { delete process.env.KAJABI_DRY_RUN; process.env.KAJABI_TAG_SEGMENT_A = ENV.KAJABI_TAG_SEGMENT_A }
 })
 
+await test('dry run with an unknown tag name still reports the fields, plus a tagError', async () => {
+  process.env.KAJABI_DRY_RUN = '1'
+  process.env.KAJABI_TAG_SEGMENT_A = 'Segmnt typo'
+  try {
+    const r = await run({ body: { email: EMAIL, code: EX1 } })
+    assert.equal(r.statusCode, 200)
+    assert.equal(r.payload.tag, null); assert.match(r.payload.tagError, /no Kajabi tag named "Segmnt typo"/)
+    assert.equal(r.payload.fields['Clients Replaced'].value, '11')
+  } finally { delete process.env.KAJABI_DRY_RUN; process.env.KAJABI_TAG_SEGMENT_A = ENV.KAJABI_TAG_SEGMENT_A }
+})
+
+await test('a code with stray characters (" 1a-...w). ") is accepted and stored clean', async () => {
+  const r = await run({ body: { email: EMAIL, code: ` ${EX1.toLowerCase()}). ` } })
+  assert.equal(r.statusCode, 200)
+  const a = JSON.parse(only('POST /v1/forms/2149822428/submit')[0].body).data.attributes
+  assert.equal(a[HANDLE['Result Code']], EX1)
+})
+
 await test('nothing logged contains the email, name, token or Kajabi bodies', async () => {
   assert.ok(logged.length > 0, 'expected at least one log line from the failure cases')
   for (const line of logged) {

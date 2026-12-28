@@ -20,7 +20,7 @@
  * response says what WOULD be sent. Used for local testing (the local /api in vite.config.js turns it on by default).
  */
 import { computeResult, MONTHLY_FEE, PROPOSALS, FOCUS } from '../src/quiz/results.js'
-import { decode, resultUrl } from '../src/shared/resultCode.js'
+import { decode, canonical, resultUrl } from '../src/shared/resultCode.js'
 import { PRICE_LINE, NEAR_MISS, FOCUS_AREA, WORKSHOP_LOOP, fill } from '../src/shared/copyBlocks.js'
 
 /* ───────────────────────────── configuration ───────────────────────────── */
@@ -120,7 +120,7 @@ export default async function handler(req, res) {
   const answers = decode(body.code)
   const r = answers && computeResult(answers)
   if (!r) return send(res, 400, 'invalid_code')
-  const code = body.code.trim().toUpperCase()
+  const code = canonical(body.code) // the same form decode() accepted, so Kajabi stores a clean code
 
   const clientId = process.env.KAJABI_CLIENT_ID
   const clientSecret = process.env.KAJABI_CLIENT_SECRET
@@ -172,7 +172,14 @@ async function sync({ clientId, clientSecret, email, first, answers, r, code }) 
   const tagEnv = SEGMENT_TAG_ENV[r.segment]
 
   if (process.env.KAJABI_DRY_RUN === '1') {
-    const tagId = await segmentTagId(auth, process.env[tagEnv], tagEnv)
+    let tagId = null
+    let tagError
+    try {
+      tagId = await segmentTagId(auth, process.env[tagEnv], tagEnv)
+    } catch (e) {
+      if (e.step !== 'tag_lookup') throw e
+      tagError = `no Kajabi tag named "${String(process.env[tagEnv]).trim()}" (${tagEnv})` // still report the fields
+    }
     console.log(`[quiz-submit] dry run: ${Object.keys(custom).length} fields mapped, ${missing.length} missing, segment ${r.segment} tag ${tagId || 'not set'}; nothing sent`)
     return {
       form: formId,
@@ -180,6 +187,7 @@ async function sync({ clientId, clientSecret, email, first, answers, r, code }) 
       missingFields: missing,
       segment: r.segment,
       tag: tagId || null,
+      ...(tagError ? { tagError } : {}),
     }
   }
 
