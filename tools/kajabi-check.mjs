@@ -6,7 +6,8 @@
  *   1. the key and secret give a token
  *   2. the quiz form can be read (and which custom fields are attached to it)
  *   3. the custom fields: Burhan's 11 + "Result Code", with their custom_N numbers
- *   4. the tags: "All Quiz Takers" and the Segment A/B/C tags, with their ids
+ *   4. the tags: every tag with its id (Burhan picks the segment tag names), and whether the
+ *      KAJABI_TAG_SEGMENT_A/B/C values in .env (a tag id or the tag's exact name) match a real tag
  *   5. contacts can be read
  * Kajabi has no way to ask "may this key WRITE?" without writing, so form submit / contact update / add tag
  * are only proven by the real test send (docs/kajabi-setup.md).
@@ -16,8 +17,9 @@ import readline from 'node:readline'
 const API = 'https://api.kajabi.com'
 const FORM_ID = process.env.KAJABI_FORM_ID || '2149822428'
 const WANT_FIELDS = ['Current Clients Count', 'Monthly Fee Per Client', 'Proposals Per Win', 'Clients Replaced', 'Extra Clients',
-  'Annual Roster', 'Proposals Avoided', 'Price Line', 'Near Miss Story', 'Focus Area', 'Workshop Loop', 'Result Code']
-const WANT_TAGS = ['All Quiz Takers', 'Segment A', 'Segment B', 'Segment C']
+  'Annual Roster', 'Proposals Avoided', 'Price Line', 'Near Miss Story', 'Focus Area', 'Workshop Loop',
+  process.env.KAJABI_FIELD_RESULT_CODE || 'Result Code', ...(process.env.KAJABI_FIELD_RESULT_URL ? [process.env.KAJABI_FIELD_RESULT_URL] : [])]
+const SEGMENT_ENV = ['KAJABI_TAG_SEGMENT_A', 'KAJABI_TAG_SEGMENT_B', 'KAJABI_TAG_SEGMENT_C']
 
 function ask(question, hidden) {
   return new Promise((resolve) => {
@@ -71,16 +73,30 @@ if (f.status === 200) {
   const live = (f.body?.data || []).map((x) => x.attributes).filter((a) => a && !a.archived)
   for (const name of WANT_FIELDS) {
     const hit = live.find((a) => (a.title || '').trim().toLowerCase() === name.toLowerCase())
-    hit ? ok(`${name} = ${hit.handle}  (email merge tag {{${hit.handle}}})`) : bad(`${name}: not found${name === 'Result Code' ? ' (Burhan still needs to create it)' : ''}`)
+    hit ? ok(`${name} = ${hit.handle}  (email merge tag {{${hit.handle}}})`) : bad(`${name}: not found${name === WANT_FIELDS[11] ? ' (Burhan still needs to create it)' : ''}`)
   }
 } else bad(`custom fields: ${why(f)}`)
 
 console.log('\n4. Tags')
-for (const name of WANT_TAGS) {
-  const tg = await call(token, `/v1/contact_tags?${siteId ? `filter[site_id]=${siteId}&` : ''}filter[name_cont]=${encodeURIComponent(name)}`)
-  if (tg.status !== 200) { bad(`tags: ${why(tg)}`); break }
-  const hit = (tg.body?.data || []).find((x) => (x.attributes?.name || '').trim().toLowerCase() === name.toLowerCase())
-  hit ? ok(`"${name}" = tag id ${hit.id}`) : bad(`"${name}": not found${name.startsWith('Segment') ? ' (Burhan still needs to create it)' : ''}`)
+const tags = []
+let tagErr = null
+for (let page = 1; page <= 10; page++) {
+  const tg = await call(token, `/v1/contact_tags?${siteId ? `filter[site_id]=${siteId}&` : ''}page[number]=${page}&page[size]=100`)
+  if (tg.status !== 200) { tagErr = why(tg); break }
+  tags.push(...(tg.body?.data || []))
+  const total = tg.body?.meta?.total_pages
+  if (!total || page >= total) break
+}
+if (tagErr) bad(`tags: ${tagErr}`)
+else {
+  ok(`${tags.length} tags can be read:`)
+  for (const x of tags) console.log(`          ${String(x.id).padEnd(12)} ${x.attributes?.name ?? ''}`)
+  for (const env of SEGMENT_ENV) {
+    const v = (process.env[env] || '').trim()
+    if (!v) { warn(`${env} is not set yet (put the tag id or the exact tag name from the list above in .env / Vercel)`); continue }
+    const hit = /^\d+$/.test(v) ? tags.find((x) => String(x.id) === v) : tags.find((x) => (x.attributes?.name || '').trim().toLowerCase() === v.toLowerCase())
+    hit ? ok(`${env} = "${hit.attributes?.name}" (tag id ${hit.id})`) : bad(`${env} = "${v}": no tag with that ${/^\d+$/.test(v) ? 'id' : 'name'}`)
+  }
 }
 
 console.log('\n5. Contacts')

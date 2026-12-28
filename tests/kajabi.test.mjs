@@ -43,6 +43,10 @@ globalThis.fetch = async (url, init = {}) => {
   ] })
   if (key === 'PATCH /v1/contacts/901') return json(200, { data: { id: '901', type: 'contacts' } })
   if (key === 'POST /v1/contacts/901/relationships/tags') return json(200, { data: [] })
+  if (key === 'GET /v1/contact_tags') return json(200, { data: [
+    { id: '700', type: 'contact_tags', attributes: { name: 'BLD Quiz - Segment A (old)' } },
+    { id: '777', type: 'contact_tags', attributes: { name: 'BLD Quiz - Segment A' } },
+  ], meta: { total_pages: 1 } })
   return json(404, { errors: [{ status: '404' }] })
 }
 
@@ -163,13 +167,13 @@ await test("TEXT_FORMAT 'name' sends block names", async () => {
   assert.equal(a[HANDLE['Clients Replaced']], '11')
 })
 
-await test('env-named fields and tags are skipped while unset', async () => {
+await test('optional env-named fields and tags are skipped while unset ("Result Code" falls back to its default title)', async () => {
   for (const k of ['KAJABI_FIELD_RESULT_CODE', 'KAJABI_FIELD_RESULT_URL', 'KAJABI_TAG_SEGMENT_A']) delete process.env[k]
   const r = await run({ body: { email: EMAIL, code: EX1 } })
   Object.assign(process.env, ENV)
   assert.equal(r.statusCode, 200)
   const a = JSON.parse(only('POST /v1/forms/2149822428/submit')[0].body).data.attributes
-  assert.equal(a[HANDLE['Result Code']], undefined); assert.equal(a[HANDLE['Results Link']], undefined)
+  assert.equal(a[HANDLE['Result Code']], EX1); assert.equal(a[HANDLE['Results Link']], undefined)
   assert.equal(only('POST /v1/contacts/901/relationships/tags').length, 0)
 })
 
@@ -348,6 +352,60 @@ await test('contact not found after retries → { ok:false, error:"kajabi_contac
   const r = await run({ body: { email: EMAIL, code: EX1 } })
   globalThis.fetch = realFetch
   assert.equal(r.statusCode, 502); assert.equal(r.payload.error, 'kajabi_contact'); assert.equal(only('GET /v1/contacts').length, 3)
+})
+
+await test('"Result Code" is sent by default when KAJABI_FIELD_RESULT_CODE is unset', async () => {
+  delete process.env.KAJABI_FIELD_RESULT_CODE
+  try {
+    await run({ body: { email: EMAIL, code: EX1 } })
+    const a = JSON.parse(only('POST /v1/forms/2149822428/submit')[0].body).data.attributes
+    assert.equal(a[HANDLE['Result Code']], EX1)
+  } finally { process.env.KAJABI_FIELD_RESULT_CODE = ENV.KAJABI_FIELD_RESULT_CODE }
+})
+
+await test('segment tag given by NAME: looked up once (exact name, not a partial match), then cached', async () => {
+  process.env.KAJABI_TAG_SEGMENT_A = '  bld quiz - segment a '
+  try {
+    const r = await run({ body: { email: EMAIL, code: EX1 } })
+    assert.equal(r.statusCode, 200)
+    const look = only('GET /v1/contact_tags')
+    assert.equal(look.length, 1)
+    assert.equal(look[0].url.searchParams.get('filter[site_id]'), '77')
+    assert.equal(look[0].url.searchParams.get('filter[name_cont]'), 'bld quiz - segment a')
+    assert.equal(JSON.parse(only('POST /v1/contacts/901/relationships/tags')[0].body).data[0].id, '777')
+    calls = []
+    await run({ body: { email: EMAIL, code: EX1 } })
+    assert.equal(only('GET /v1/contact_tags').length, 0)
+    assert.equal(JSON.parse(only('POST /v1/contacts/901/relationships/tags')[0].body).data[0].id, '777')
+  } finally { process.env.KAJABI_TAG_SEGMENT_A = ENV.KAJABI_TAG_SEGMENT_A }
+})
+
+await test('unknown tag name: the contact and fields are still saved, no tag call, 502 kajabi_tag_lookup', async () => {
+  process.env.KAJABI_TAG_SEGMENT_A = 'Segment A typo'
+  try {
+    const r = await run({ body: { email: EMAIL, code: EX1 } })
+    assert.equal(r.statusCode, 502); assert.equal(r.payload.error, 'kajabi_tag_lookup')
+    assert.equal(only('POST /v1/forms/2149822428/submit').length, 1)
+    assert.equal(only('PATCH /v1/contacts/901').length, 1)
+    assert.equal(only('POST /v1/contacts/901/relationships/tags').length, 0)
+  } finally { process.env.KAJABI_TAG_SEGMENT_A = ENV.KAJABI_TAG_SEGMENT_A }
+})
+
+await test('KAJABI_DRY_RUN=1: reads only, nothing submitted/updated/tagged; reports what would be sent', async () => {
+  process.env.KAJABI_DRY_RUN = '1'
+  process.env.KAJABI_TAG_SEGMENT_A = 'BLD Quiz - Segment A'
+  try {
+    const r = await run({ body: { email: EMAIL, first: FIRST, code: EX1 } })
+    assert.equal(r.statusCode, 200)
+    assert.equal(r.payload.ok, true); assert.equal(r.payload.dryRun, true)
+    assert.equal(r.payload.segment, 'A'); assert.equal(r.payload.tag, '777')
+    assert.deepEqual(r.payload.fields['Result Code'], { handle: HANDLE['Result Code'], value: EX1 })
+    assert.equal(r.payload.fields['Clients Replaced'].value, '11')
+    assert.deepEqual(r.payload.missingFields, [])
+    assert.ok(!JSON.stringify(r.payload).includes(EMAIL) && !JSON.stringify(r.payload).includes(FIRST))
+    for (const c of calls) assert.equal(c.init.method === 'GET' || c.key === 'POST /v1/oauth/token', true, `unexpected write: ${c.key}`)
+    assert.equal(only('GET /v1/contacts').length, 0)
+  } finally { delete process.env.KAJABI_DRY_RUN; process.env.KAJABI_TAG_SEGMENT_A = ENV.KAJABI_TAG_SEGMENT_A }
 })
 
 await test('nothing logged contains the email, name, token or Kajabi bodies', async () => {

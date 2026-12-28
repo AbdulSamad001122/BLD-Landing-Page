@@ -1,6 +1,7 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 /*
  * Clean URLs: the quiz lives at /quiz (not /quiz.html), the result page at /result.
@@ -21,8 +22,37 @@ function cleanUrls() {
   }
 }
 
-export default defineConfig({
-  plugins: [react(), cleanUrls()],
+/*
+ * Local /api/quiz-submit for `npm run dev` and `vite preview` (Vercel runs the real one in production).
+ * Reads KAJABI_* from .env and runs in DRY RUN by default: it reads from Kajabi (token, form, fields, tag) and
+ * answers with what it WOULD send, but submits, updates and tags nothing. Only KAJABI_LIVE_LOCAL=1 in .env makes a
+ * local run write to Kajabi for real (for the agreed test send only).
+ */
+function localApi(mode) {
+  const env = loadEnv(mode, __dirname, 'KAJABI_')
+  const file = resolve(__dirname, 'api/quiz-submit.js')
+  const use = (load) => async (req, res, next) => {
+    if (req.url.split('?')[0] !== '/api/quiz-submit') return next()
+    Object.assign(process.env, env)
+    process.env.KAJABI_DRY_RUN = env.KAJABI_LIVE_LOCAL === '1' ? (env.KAJABI_DRY_RUN || '') : '1'
+    res.status = (code) => { res.statusCode = code; return res }
+    res.json = (body) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(body)); return res }
+    try {
+      const mod = await load()
+      await mod.default(req, res)
+    } catch (e) {
+      next(e)
+    }
+  }
+  return {
+    name: 'local-api',
+    configureServer(server) { server.middlewares.use(use(() => server.ssrLoadModule(file))) },
+    configurePreviewServer(server) { server.middlewares.use(use(() => import(pathToFileURL(file).href))) },
+  }
+}
+
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), cleanUrls(), localApi(mode)],
   server: { port: 5180, strictPort: true },
   build: {
     rollupOptions: {
@@ -33,4 +63,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

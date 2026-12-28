@@ -15,6 +15,9 @@
  *
  * Credentials only from env (KAJABI_CLIENT_ID, KAJABI_CLIENT_SECRET). Never logs the email, name, token or any
  * Kajabi response body. Responses: { ok: true } or { ok: false, error: '<short code>' }.
+ *
+ * KAJABI_DRY_RUN=1: only steps 1–3 (reads, plus the tag lookup) run; nothing is submitted, updated or tagged, and the
+ * response says what WOULD be sent. Used for local testing (the local /api in vite.config.js turns it on by default).
  */
 import { computeResult, MONTHLY_FEE, PROPOSALS, FOCUS } from '../src/quiz/results.js'
 import { decode, resultUrl } from '../src/shared/resultCode.js'
@@ -33,7 +36,8 @@ const text = (full, name) => (TEXT_FORMAT === 'name' ? name : full)
 
 /*
  * Kajabi custom field TITLE (exactly as in Kajabi, matched case-insensitively) → value function.
- * Keys starting with "env:" take the field title from that env var and are skipped while it is unset.
+ * Keys starting with "env:" take the field title from that env var (or ENV_TITLE_DEFAULTS) and are skipped while
+ * neither is set.
  * A value of '' is sent as '' so a retaken quiz clears an old value (e.g. Price Line for a "Rarely" answer).
  * ctx = { r: computeResult(answers), answers, code }
  */
@@ -54,6 +58,9 @@ export const FIELDS = {
   'env:KAJABI_FIELD_RESULT_CODE': ({ code }) => code,
   'env:KAJABI_FIELD_RESULT_URL': ({ code }) => resultUrl(code),
 }
+
+/** field titles used when their env var is unset: "Result Code" is the field we asked Burhan to create */
+const ENV_TITLE_DEFAULTS = { KAJABI_FIELD_RESULT_CODE: 'Result Code' }
 
 const API = 'https://api.kajabi.com'
 const DEFAULT_FORM_ID = '2149822428' // "Quiz Takers Form"
@@ -78,12 +85,13 @@ let token = null // { value, expiresAt }
 let tokenPending = null // one shared token request while several cold requests arrive together
 let siteId = null
 let handles = null // { map: Map(lowerTitle → handle), at }
+const tagIds = new Map() // lower tag name → { id, at } (only when a KAJABI_TAG_SEGMENT_* env var holds a name)
 const hits = new Map() // ip → [timestamps]
 let backoffMs = 500
 
 /** test hooks: reset caches and make retries instant. Not used in production. */
 export const _test = {
-  reset() { token = null; tokenPending = null; siteId = null; handles = null; hits.clear() },
+  reset() { token = null; tokenPending = null; siteId = null; handles = null; tagIds.clear(); hits.clear() },
   setBackoff(ms) { backoffMs = ms },
 }
 
@@ -122,8 +130,8 @@ export default async function handler(req, res) {
   }
 
   try {
-    await sync({ clientId, clientSecret, email, first, answers, r, code })
-    return res.status(200).json({ ok: true })
+    const dry = await sync({ clientId, clientSecret, email, first, answers, r, code })
+    return res.status(200).json(dry ? { ok: true, dryRun: true, ...dry } : { ok: true })
   } catch (e) {
     // step + HTTP status only: never the email, name, token or Kajabi's body
     console.error(`[quiz-submit] kajabi ${e.step || 'unknown'} failed${e.status ? ` (HTTP ${e.status})` : ''}${e.kind ? ` (${e.kind})` : ''}`)
@@ -149,13 +157,30 @@ async function sync({ clientId, clientSecret, email, first, answers, r, code }) 
 
   const map = await fieldHandles(auth)
   const custom = {}
+  const sent = {} // title → handle (dry-run report)
+  const missing = []
   const ctx = { r, answers, code }
   for (const [key, fn] of Object.entries(FIELDS)) {
-    const title = key.startsWith('env:') ? process.env[key.slice(4)] : key
+    const title = key.startsWith('env:') ? (process.env[key.slice(4)] || ENV_TITLE_DEFAULTS[key.slice(4)]) : key
     if (!title) continue // env-named field not configured yet
     const handle = map.get(title.trim().toLowerCase())
-    if (!handle) { console.warn(`[quiz-submit] no Kajabi custom field titled "${title}", skipped`); continue }
+    if (!handle) { console.warn(`[quiz-submit] no Kajabi custom field titled "${title}", skipped`); missing.push(title); continue }
     custom[handle] = fn(ctx)
+    sent[title] = handle
+  }
+
+  const tagEnv = SEGMENT_TAG_ENV[r.segment]
+
+  if (process.env.KAJABI_DRY_RUN === '1') {
+    const tagId = await segmentTagId(auth, process.env[tagEnv], tagEnv)
+    console.log(`[quiz-submit] dry run: ${Object.keys(custom).length} fields mapped, ${missing.length} missing, segment ${r.segment} tag ${tagId || 'not set'}; nothing sent`)
+    return {
+      form: formId,
+      fields: Object.fromEntries(Object.entries(sent).map(([t, h]) => [t, { handle: h, value: custom[h] }])),
+      missingFields: missing,
+      segment: r.segment,
+      tag: tagId || null,
+    }
   }
 
   // not retried on 5xx: Kajabi may have processed it before failing, and a second submit re-fires its automations
@@ -172,12 +197,37 @@ async function sync({ clientId, clientSecret, email, first, answers, r, code }) 
     })
   }
 
-  const tagId = process.env[SEGMENT_TAG_ENV[r.segment]]
+  // looked up only now, after the contact and its fields are saved: a wrong tag name must not lose the lead
+  const tagId = await segmentTagId(auth, process.env[tagEnv], tagEnv)
   if (tagId) {
     await kajabi(auth, 'tag', 'POST', `/v1/contacts/${encodeURIComponent(contactId)}/relationships/tags`, {
       data: [{ type: 'contact_tags', id: String(tagId) }],
     })
   }
+}
+
+/**
+ * a KAJABI_TAG_SEGMENT_* value → tag id. Digits are used as the id; anything else is the tag's NAME as Burhan typed it
+ * in Kajabi, looked up once (exact, case-insensitive) and cached. An unknown name fails the request (step tag_lookup)
+ * so the Vercel log shows it, instead of silently sending no tag (the tag is what triggers the results email).
+ */
+async function segmentTagId(auth, value, envName) {
+  const v = String(value || '').trim()
+  if (!v) return null
+  if (/^\d+$/.test(v)) return v
+  const want = v.toLowerCase()
+  const cached = tagIds.get(want)
+  if (cached && Date.now() - cached.at < HANDLES_TTL_MS) return cached.id
+  for (let page = 1; page <= 5; page++) {
+    const q = `filter[site_id]=${encodeURIComponent(siteId)}&filter[name_cont]=${encodeURIComponent(v)}&page[number]=${page}&page[size]=100`
+    const out = await kajabi(auth, 'tag_lookup', 'GET', `/v1/contact_tags?${q}`)
+    const hit = (out?.data || []).find((t) => String(t?.attributes?.name || '').trim().toLowerCase() === want)
+    if (hit?.id) { tagIds.set(want, { id: String(hit.id), at: Date.now() }); return String(hit.id) }
+    const total = out?.meta?.total_pages
+    if (!total || page >= total) break
+  }
+  console.error(`[quiz-submit] ${envName}: no Kajabi tag named "${v}"`)
+  throw fail('tag_lookup')
 }
 
 async function fieldHandles(auth) {
