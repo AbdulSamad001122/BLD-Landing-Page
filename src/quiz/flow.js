@@ -5,10 +5,11 @@
 import { SCREENS } from './quizData.js'
 import { EXTRAS } from './extras.js'
 
-/* the quiz screens in doc order; the result page comes later. The old Quiz Logic tab cut the Segment C Clarity slide,
-   but the [FINAL] doc's Quiz tab still has it and the live quiz shows it, so nothing is cut for now. To cut it,
-   add 'c-clarity' here and point 'q2-d' at 'c3' in nextId. */
-export const CUT = new Set([])
+/* the quiz screens in doc order; the result page comes later. The Quiz Logic tab (checked Dec 29) says the Segment C
+   Clarity slide "has been cut": Segment C goes straight from the Question 2 response slide to Segment C Q3. Its copy
+   stays in the Quiz tab, so it stays in quizData.js and is only left out here. To bring it back, empty this set and
+   point 'q2-d' at 'c-clarity' in nextId. */
+export const CUT = new Set(['c-clarity'])
 export const FLOW = SCREENS.filter((x) => !CUT.has(x.id))
 export const AT = Object.fromEntries(FLOW.map((x, i) => [x.id, i]))
 
@@ -26,7 +27,7 @@ export function nextId(id, a) {
     case 'q2': return k && { A: 'q2-a', B: 'q2-bc', C: 'q2-bc', D: 'q2-d' }[k]
     case 'q2-a': return 'a3'
     case 'q2-bc': return 'b3'
-    case 'q2-d': return 'c-clarity'
+    case 'q2-d': return 'c3'
     case 'a4': return k && { A: 'a4-a', B: 'a4-bc', C: 'a4-bc', D: 'a4-d' }[k]
     case 'a4-a': case 'a4-bc': case 'a4-d': return 'a5'
     case 'a8': return 'calc'

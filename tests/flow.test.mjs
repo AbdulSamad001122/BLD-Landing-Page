@@ -7,7 +7,8 @@ import { encode, decode, CODE_LENGTH } from '../src/shared/resultCode.js'
 
 const END = AT.calculating
 assert.ok(END != null, 'the capture screen is in the flow')
-assert.ok('c-clarity' in AT, 'the Segment C Clarity slide is still shown')
+assert.ok(!('c-clarity' in AT), 'the Segment C Clarity slide is cut (Quiz Logic tab)')
+assert.equal(nextId('q2-d', {}), 'c3', 'Segment C goes straight from the Q2 response slide to Segment C Q3')
 
 // a question branches if a different answer leads to a different screen
 const branches = (s) => s.options && new Set(s.options.map((o) => nextId(s.id, { [s.id]: o.key }))).size > 1
@@ -58,10 +59,11 @@ for (const { answers, visited } of finished) {
   const path = ids(visited)
   // the screens walked are exactly the route the progress bar / Back fallback use
   assert.deepEqual(visited, routeOf(final), path.join(' > '))
-  // calc7 only after a "Yes" (A/B) in calc6; c5 only in Segment C (q2 = D); the Clarity slide only in Segment C
+  // calc7 only after a "Yes" (A/B) in calc6; c5 only in Segment C (q2 = D); Segment C goes q2-d > c3 (no Clarity slide)
   assert.equal(path.includes('calc7'), final.calc6 === 'A' || final.calc6 === 'B', path.join(' > '))
   assert.equal(path.includes('c5'), final.q2 === 'D')
-  assert.equal(path.includes('c-clarity'), final.q2 === 'D')
+  assert.ok(!path.includes('c-clarity'), path.join(' > '))
+  if (final.q2 === 'D') assert.equal(path[path.indexOf('q2-d') + 1], 'c3', path.join(' > '))
   // every answer kept is from a screen on the route
   for (const id of Object.keys(final)) assert.ok(path.includes(id), `${id} not on route`)
   // the result link
@@ -98,7 +100,6 @@ assert.equal(reachable(AT['q2-a'], { q1: 'A' }), false, 'q2 unanswered')
 assert.equal(reachable(AT.b3, segA), false, 'Segment B screen with Segment A answers')
 assert.equal(reachable(AT.a6, { ...segA, a5: [] }), false, 'multi-select with no pick')
 assert.equal(reachable(AT.calc7, { ...segA, calc6: 'C' }), false, 'calc7 after "Not yet"')
-assert.equal(reachable(AT['c-clarity'], { q1: 'A', q2: 'B' }), false)
 assert.equal(reachable(AT.calc7, { ...segA, calc6: 'A' }), true)
 
 // a quiz left part-way has no code (the capture screen sends the visitor back instead)
