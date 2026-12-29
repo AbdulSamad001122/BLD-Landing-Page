@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Quiz shows — "Here's what the $100K Contract Quiz will show you:". Dark band, minimal editorial list.
+   Quiz shows — "Here's what the $100K+ Contract Quiz will show you:". Dark band, minimal editorial list.
    ========================================================================== */
 
 .qs {
@@ -45,3 +45,9 @@
 
 /* the sticky column is ~370-405px wide: keep its CTA on one line */
 @media (min-width: 861px) { .qs__cta .btn { width: 100%; padding-inline: 22px; font-size: 17px; } }
+/* 861–1000px: the 5/7 split leaves the left column too narrow for "START THE $100K+ CONTRACT QUIZ" ("$100K+" ended up
+   alone on a middle line), so the two columns share the width equally there and the button text is a touch smaller */
+@media (min-width: 861px) and (max-width: 1000px) {
+  .qs__wrap { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; }
+  .qs__cta .btn { font-size: 16px; padding-inline: 18px; }
+}

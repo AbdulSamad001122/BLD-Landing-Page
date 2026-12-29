@@ -25,7 +25,7 @@ export const SCREENS = [
   /* ------------------------------------------------------------------ start */
   {
     id: 'intro', type: 'intro', group: 'start', label: 'Big Logo Deals Quiz Wireframe',
-    kicker: 'Take the $100k+ Contract Challenge',
+    kicker: 'Take the $100K+ Contract Quiz',
     kicker2: 'to discover:',
     headline: 'WHAT IT WILL TAKE FOR YOU TO START STACKING $100K+ CONTRACTS WITH BIG LOGOS',
   },
@@ -415,7 +415,7 @@ export const SCREENS = [
       'But the win didn’t last. Unfortunately, that company had no system ready to deliver on the deal, let alone repeat the process. Sadly, they lost the Cisco contract and almost lost their entire business.',
       '**What helped them recover was having iron-clad systems in place built to attract, close and repeat those $100k+ contracts. That’s where I came in.**',
       'Once we put those things in place, they didn’t just recover…they grew bigger than they were before the Cisco deal.',
-      '>That 10-person agency grew to $2M within 12 months, and is now at $3M by implementing some operational systems built to handle these big deals.',
+      '>That agency grew to $2M within 12 months, and is now at $3M by implementing some operational systems built to handle these big deals.',
       'You\'ve already proven you can take big swings at these big deals. Landing them is one thing…now it’s time to ramp up to deliver and repeat.',
     ],
     closer: 'Keep going to find out how.',
@@ -566,7 +566,7 @@ export const SCREENS = [
   },
   {
     id: 'calculating', type: 'capture', group: 'all', label: 'ALL BRANCHES: CALCULATING',
-    headline: 'Your $100k Contract Quiz is Calculating…',
+    headline: 'Your $100K+ Contract Quiz is Calculating…',
     listIntro: 'Two things are waiting on the other side of this:',
     list: [
       'What just ONE $100K+ contract will look like for your business.',

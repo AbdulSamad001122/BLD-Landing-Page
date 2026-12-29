@@ -24,7 +24,7 @@ export const hero = {
     'Right now, there are 3-15 person firms like yours bagging these big names & big contracts…',
     'Aren’t you curious to know what’s giving them the confidence and tools to do it?',
   ],
-  cta: 'START THE $100K CONTRACT QUIZ',
+  cta: 'START THE $100K+ CONTRACT QUIZ',
   // Right-hand hero image: transparent cut-out, already flipped to face the copy.
   photo: '/images/shared/hero-ledge.webp',
   photoAlt: 'David “Ledge” Ledgerwood',
@@ -116,7 +116,7 @@ export const story = {
   body3: 'They simply couldn’t outgrow the mid-market maze. They didn’t know which levers to pull in order to serve these big logo companies well.',
   result: (
     <>
-      When I started working with them, we focused on three areas – the very things the $100k Contract Quiz
+      When I started working with them, we focused on three areas – the very things the $100K+ Contract Quiz
       will test you on – <strong>and 18 months later Velocity hit $4.8M in revenue</strong>, landed{' '}
       <strong>three Fortune 500 clients</strong>, and now have their pick of <strong>SMB clients</strong>.
     </>
@@ -166,7 +166,7 @@ export const method = {
     'And once you’ve landed your first $100k+ big logo, you can run the playbook all over again on repeat.',
     'Those other firms that are surging ahead know how this works. Find out how they’re doing it differently so you can, too.',
   ],
-  cta: 'DO IT DIFFERENTLY: TAKE THE $100K CONTRACT QUIZ',
+  cta: 'DO IT DIFFERENTLY: TAKE THE $100K+ CONTRACT QUIZ',
 }
 
 export const bio = {
@@ -184,7 +184,7 @@ export const bio = {
 }
 
 export const quizShows = {
-  headline: 'HERE’S WHAT THE $100K CONTRACT QUIZ WILL SHOW YOU:',
+  headline: 'HERE’S WHAT THE $100K+ CONTRACT QUIZ WILL SHOW YOU:',
   items: [
     {
       lead: 'Which part of the Big Logo process deserves your attention first:',
@@ -215,7 +215,7 @@ export const quizShows = {
       text: 'Walk away knowing what one $100K contract could change—and what you need to investigate before you can start stacking recognizable names.',
     },
   ],
-  cta: 'START THE $100K CONTRACT QUIZ',
+  cta: 'START THE $100K+ CONTRACT QUIZ',
 }
 
 export const finalCta = {

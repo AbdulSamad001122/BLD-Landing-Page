@@ -2,12 +2,12 @@ import { CtaButton, Reveal } from '../primitives.jsx'
 import { quizShows } from '../copy.jsx'
 
 /*
- * "HERE'S WHAT THE $100K CONTRACT QUIZ WILL SHOW YOU:" — minimal editorial list.
+ * "HERE'S WHAT THE $100K+ CONTRACT QUIZ WILL SHOW YOU:" — minimal editorial list.
  * Left: the headline and the button, pinned while you read. Right: the seven items, numbered 01–07,
  * bold lead + text, split by thin rules. Every word is the doc's copy, unchanged; the numbers are decorative.
  */
 // the doc writes this headline in capitals; show it in sentence case like the other headlines (words unchanged)
-const sentenceCase = (t) => (t.charAt(0) + t.slice(1).toLowerCase()).replace('$100k contract quiz', '$100K Contract Quiz')
+const sentenceCase = (t) => (t.charAt(0) + t.slice(1).toLowerCase()).replace('$100k+ contract quiz', '$100K+ Contract Quiz')
 
 export default function QuizShows() {
   return (
