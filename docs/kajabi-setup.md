@@ -90,7 +90,7 @@ After adding them, **redeploy**, because env vars only apply to new deployments.
 | `KAJABI_TAG_SEGMENT_A` | optional | the Segment A tag: its numeric **tag id**, or its **exact name** (looked up once, then cached). Default: **Quiz Taker Segment A**, the name Burhan put in the shared doc |
 | `KAJABI_TAG_SEGMENT_B` | 〃 | the same for Segment B (default **Quiz Taker Segment B**) |
 | `KAJABI_TAG_SEGMENT_C` | 〃 | the same for Segment C (default **Quiz Taker Segment C**) |
-| `KAJABI_FIELD_SPLIT` | optional | exact title of the field Burhan's subject-line A/B test splits on. Gets `0` or `1`, from a hash of the email: about half each, and the same group on a retake. Not sent while unset |
+| `KAJABI_FIELD_SPLIT` | optional | exact title of the field Burhan's subject-line A/B test splits on. Gets `0` or `1`, from a hash of the email: about half each, and the same group on a retake. Default: **Quiz Emails A/B Split Random**, the field Burhan created |
 | `KAJABI_TEXT_FORMAT` | no | `full` (default) or `name` |
 | `KAJABI_ALLOWED_HOSTS` | no | extra allowed hosts, comma-separated (e.g. a future custom domain) |
 | `KAJABI_DRY_RUN` | **never in production** | `1` = only read from Kajabi and answer with what would be sent |

@@ -22,7 +22,7 @@ const FORM_ID = process.env.KAJABI_FORM_ID || '2149822428'
 const WANT_FIELDS = ['Current Clients Count', 'Monthly Fee Per Client', 'Proposals Per Win', 'Clients Replaced', 'Extra Clients',
   'Annual Roster', 'Proposals Avoided', 'Price Line', 'Near Miss Story', 'Focus Area', 'Workshop Loop',
   process.env.KAJABI_FIELD_RESULT_CODE || 'Result Code', ...(process.env.KAJABI_FIELD_RESULT_URL ? [process.env.KAJABI_FIELD_RESULT_URL] : []),
-  ...(process.env.KAJABI_FIELD_SPLIT ? [process.env.KAJABI_FIELD_SPLIT] : [])]
+  process.env.KAJABI_FIELD_SPLIT || 'Quiz Emails A/B Split Random']
 // the same defaults as api/quiz-submit.js: the tag names Burhan put in the handover doc
 const SEGMENT_DEFAULTS = { KAJABI_TAG_SEGMENT_A: 'Quiz Taker Segment A', KAJABI_TAG_SEGMENT_B: 'Quiz Taker Segment B', KAJABI_TAG_SEGMENT_C: 'Quiz Taker Segment C' }
 const SEGMENT_ENV = Object.keys(SEGMENT_DEFAULTS)

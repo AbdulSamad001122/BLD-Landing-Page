@@ -71,8 +71,8 @@ export function splitGroup(email) {
   return String((h >>> 0) % 2)
 }
 
-/** field titles used when their env var is unset: "Result Code" is the field we asked Burhan to create */
-const ENV_TITLE_DEFAULTS = { KAJABI_FIELD_RESULT_CODE: 'Result Code' }
+/** field titles used when their env var is unset: the fields Burhan created (shared Kajabi handover doc) */
+const ENV_TITLE_DEFAULTS = { KAJABI_FIELD_RESULT_CODE: 'Result Code', KAJABI_FIELD_SPLIT: 'Quiz Emails A/B Split Random' }
 
 const API = 'https://api.kajabi.com'
 const DEFAULT_FORM_ID = '2149822428' // "Quiz Takers Form"
